@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" width="640" height="420">
+  <defs>
+    <radialGradient id="halo">
+      <stop stop-color="#d2fffe" stop-opacity=".78"/>
+      <stop offset=".22" stop-color="#70afff" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#867afd" stop-opacity="0"/>
+    </radialGradient>
+    <g id="star">
+      <circle r="13" fill="url(#halo)"/>
+      <path fill="#e0ffff" d="M0-6Q.5-.5 4 0Q.5.5 0 6Q-.5.5-4 0Q-.5-.5 0-6Z"/>
+    </g>
+    <path id="dust" stroke="#f3faff" stroke-width="1.6" stroke-linecap="round" d="M2 3h.1M50 76h.1M82 44h.1M173 110h.1M260 90h.1M206 15h.1M90 160h.1M311 33h.1M158 35h.1M111 71h.1M35 120h.1M229 146h.1M181 193h.1M248 194h.1M300 171h.1"/>
+  </defs>
+  <g opacity=".63">
+    <use href="#star" x="36" y="81"/><use href="#star" transform="translate(285 40) scale(.66)"/>
+    <use href="#star" transform="translate(351 182) scale(1.18)"/><use href="#star" transform="translate(546 102) scale(.62)"/>
+    <use href="#star" transform="translate(175 315) scale(.75)"/><use href="#star" transform="translate(589 363) scale(.83)"/>
+    <use href="#star" transform="translate(429 258) scale(.5)"/>
+  </g>
+  <g opacity=".5"><use href="#dust"/><use href="#dust" transform="translate(340 38) rotate(-7)"/><use href="#dust" transform="translate(289 208)"/><use href="#dust" transform="translate(44 200) rotate(10)"/></g>
+  <g opacity=".27"><use href="#dust" transform="translate(233 236) rotate(19)"/><use href="#dust" transform="translate(157 77)"/><use href="#dust" transform="translate(505 213) rotate(86)"/><use href="#dust" transform="translate(304 255) rotate(162)"/></g>
+</svg>

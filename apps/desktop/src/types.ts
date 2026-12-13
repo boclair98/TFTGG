@@ -1,0 +1,80 @@
+export type CatalogEntry = { id: string; name: string; imageUrl: string | null };
+export type Champion = CatalogEntry & { cost: number | null };
+export type Catalog = {
+  releaseId: string;
+  setNumber: number;
+  bundleVersion: string;
+  locale: string;
+  source: string;
+  fetchedAt: string;
+  champions: Champion[];
+  items: CatalogEntry[];
+  traits: CatalogEntry[];
+  augments: (CatalogEntry & { description: string | null })[];
+  capabilities: { synergyRules: boolean; gamePlannerCodes: boolean };
+};
+export type DeckUnit = {
+  instanceId: string;
+  characterId: string;
+  starLevel: number;
+  itemIds: string[];
+  cell: number | null;
+};
+export type DeckInput = { name: string; notes: string; releaseId: string; units: DeckUnit[] };
+export type Deck = DeckInput & { id: string; revision: number; createdAt: string; updatedAt: string };
+export type Page<T> = { items: T[]; page: number; size: number; totalElements: number; totalPages: number };
+export type Composition = {
+  id: string;
+  unitIds: string[];
+  sampleBoards: number;
+  averagePlacement: number;
+  winRate: number;
+  top4Rate: number;
+  platform: string;
+  queueId: number;
+  setNumber: number;
+  gameVersion: string;
+  gameType: string;
+};
+export type CompositionPage = Page<Composition> & {
+  coverage: { completeness: string; representativePopulation: boolean };
+  dataSummary: { matches: number; boards: number; groups: number; lastIngestedAt: string | null };
+};
+export type CompositionInsights = {
+  composition: Composition; observedBoards: number;
+  detailCoverage: { status: 'none' | 'partial' | 'complete'; missingBoards: number };
+  coverage: { completeness: 'unverified'; representativePopulation: false };
+  sampleAssessment: 'none' | 'single_board' | 'observed'; performanceValidated: false;
+  observationPeriod: { firstPlayedAt: string | null; lastPlayedAt: string | null };
+  placements: { placement: number; boards: number; rate: number | null }[];
+  units: { characterId: string; sampleInstances: number;
+    starLevels: { starLevel: number; instances: number; rate: number | null }[];
+    equipment: { knownInstances: number; missingInstances: number; emptyInstances: number;
+      items: { idType: 'name' | 'numeric'; itemId: string | number; instances: number; occurrences: number; rate: number | null }[] } }[];
+};
+export type ClientStatus = { state: 'disabled' | 'unsupported' | 'not_detected' | 'client_running' | 'tft_client_running' | 'game_running' | 'unknown'; clientDetected: boolean; tftClientDetected: boolean; gameProcessDetected: boolean; tftConfirmed: false; liveDataAvailable: false; checkedAt: string | null; message: string };
+export type DraftSnapshot = { deck: DeckInput; savedAt: string; persisted: boolean };
+export type Health = { status: string; database: string; catalogReady: boolean; serverTime: string };
+export type AppInfo = { version: string; packaged: boolean; updateStatus?: string; updateMessage?: string; tokenStorage?: 'os-encrypted' | 'memory-only' };
+export type ApiEnvelope<T = unknown> = { ok: boolean; status: number; data: T };
+export type ApiRequest = { method: 'GET' | 'POST' | 'PUT' | 'DELETE'; path: string; body?: object; expectedApiBaseUrl?: string };
+export type ReviewResult = { status: 'unavailable' | 'waiting' | 'locked' | 'empty' | 'error' } | { status:'ready'; snapshot: import('../electron/ow-input.mjs').Inventory };
+export type DesktopBridge = {
+  api(request: ApiRequest): Promise<ApiEnvelope>;
+  getSettings(): Promise<{ apiBaseUrl: string; clientDetectionEnabled?: boolean }>;
+  setSettings(settings: { apiBaseUrl?: string; clientDetectionEnabled?: boolean }): Promise<void>;
+  copyText(text: string): Promise<void>;
+  openGuide(input: { deck: DeckInput }): Promise<void>;
+  openStarterGuide(level: number): Promise<void>;
+  guideDisplay?(opacity:100|90|80|null): Promise<{shortcutActive:boolean; opacity:number}>;
+  getGuideDeck(): Promise<DeckInput | null>;
+  getGuideCatalog(): Promise<Catalog | null>;
+  getAppInfo(): Promise<AppInfo>;
+  getClientStatus(): Promise<ClientStatus>;
+  getReview?(): Promise<ReviewResult>;
+  getPracticeStatus(): Promise<ClientStatus>;
+  getDraft(input: { apiBaseUrl: string }): Promise<DraftSnapshot | null>;
+  saveDraft(input: { apiBaseUrl: string; deck: DeckInput }): Promise<{ savedAt: string; persisted: boolean }>;
+  clearDraft(input: { apiBaseUrl: string }): Promise<void>;
+};
+declare global { interface Window { tftgg?: DesktopBridge } }

@@ -1,0 +1,152 @@
+{
+  "deck": {
+    "name": "나르·올라프 시작",
+    "notes": "나르와 올라프부터 모아 보세요.\n앞줄에 올라프·브라움·그라가스·요릭, 뒷줄에 나르·드레이븐·카이사를 두세요.\n브라움에게 가고일 돌갑옷, 카이사에게 구인수의 격노검을 주세요.",
+    "releaseId": "tft-set-19-16.24.1-ko_KR",
+    "units": [
+      {
+        "instanceId": "starter-19-olaf",
+        "characterId": "DA_Olaf19",
+        "starLevel": 1,
+        "itemIds": [],
+        "cell": 1
+      },
+      {
+        "instanceId": "starter-19-braum",
+        "characterId": "DA_Braum19",
+        "starLevel": 1,
+        "itemIds": [
+          "DA_GargoyleStoneplate"
+        ],
+        "cell": 3
+      },
+      {
+        "instanceId": "starter-19-gragas",
+        "characterId": "DA_Gragas19",
+        "starLevel": 1,
+        "itemIds": [],
+        "cell": 4
+      },
+      {
+        "instanceId": "starter-19-yorick",
+        "characterId": "DA_Yorick19",
+        "starLevel": 1,
+        "itemIds": [],
+        "cell": 5
+      },
+      {
+        "instanceId": "starter-19-gnar",
+        "characterId": "DA_Gnar19",
+        "starLevel": 1,
+        "itemIds": [],
+        "cell": 22
+      },
+      {
+        "instanceId": "starter-19-draven",
+        "characterId": "DA_Draven19",
+        "starLevel": 1,
+        "itemIds": [],
+        "cell": 24
+      },
+      {
+        "instanceId": "starter-19-kaisa",
+        "characterId": "DA_Kaisa19",
+        "starLevel": 1,
+        "itemIds": [
+          "DA_GuinsoosRageblade"
+        ],
+        "cell": 26
+      }
+    ]
+  },
+  "catalog": {
+    "releaseId": "tft-set-19-16.24.1-ko_KR",
+    "setNumber": 19,
+    "bundleVersion": "16.24.1",
+    "locale": "ko_KR",
+    "source": "Riot Data Dragon",
+    "fetchedAt": "2026-12-09T13:39:48.023Z",
+    "champions": [
+      {
+        "id": "DA_Braum19",
+        "name": "브라움",
+        "cost": 3,
+        "imageUrl": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/tft-champion/DA_Braum19.png"
+      },
+      {
+        "id": "DA_Draven19",
+        "name": "드레이븐",
+        "cost": 3,
+        "imageUrl": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/tft-champion/DA_Draven19.png"
+      },
+      {
+        "id": "DA_Gnar19",
+        "name": "나르",
+        "cost": 1,
+        "imageUrl": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/tft-champion/DA_Gnar19.png"
+      },
+      {
+        "id": "DA_Gragas19",
+        "name": "그라가스",
+        "cost": 2,
+        "imageUrl": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/tft-champion/DA_Gragas19.png"
+      },
+      {
+        "id": "DA_Kaisa19",
+        "name": "카이사",
+        "cost": 3,
+        "imageUrl": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/tft-champion/DA_Kaisa19.png"
+      },
+      {
+        "id": "DA_Olaf19",
+        "name": "올라프",
+        "cost": 1,
+        "imageUrl": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/tft-champion/DA_Olaf19.png"
+      },
+      {
+        "id": "DA_Yorick19",
+        "name": "요릭",
+        "cost": 4,
+        "imageUrl": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/tft-champion/DA_Yorick19.png"
+      }
+    ],
+    "items": [
+      {
+        "id": "DA_Component_ChainVest",
+        "name": "쇠사슬 조끼",
+        "imageUrl": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/tft-item/DA_Component_ChainVest.png"
+      },
+      {
+        "id": "DA_Component_NegatronCloak",
+        "name": "음전자 망토",
+        "imageUrl": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/tft-item/DA_Component_NegatronCloak.png"
+      },
+      {
+        "id": "DA_Component_RecurveBow",
+        "name": "곡궁",
+        "imageUrl": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/tft-item/DA_Component_RecurveBow.png"
+      },
+      {
+        "id": "DA_Component_NeedlesslyLargeRod",
+        "name": "쓸데없이 큰 지팡이",
+        "imageUrl": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/tft-item/DA_Component_NeedlesslyLargeRod.png"
+      },
+      {
+        "id": "DA_GargoyleStoneplate",
+        "name": "가고일 돌갑옷",
+        "imageUrl": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/tft-item/DA_GargoyleStoneplate.png"
+      },
+      {
+        "id": "DA_GuinsoosRageblade",
+        "name": "구인수의 격노검",
+        "imageUrl": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/tft-item/DA_GuinsoosRageblade.png"
+      }
+    ],
+    "traits": [],
+    "augments": [],
+    "capabilities": {
+      "synergyRules": false,
+      "gamePlannerCodes": false
+    }
+  }
+}

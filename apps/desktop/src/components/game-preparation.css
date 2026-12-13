@@ -1,0 +1,88 @@
+.game-preparation {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.game-preparation .prepare-intro,
+.prepare-code p,
+.guide-planner-code p { color: var(--muted); }
+.prepare-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  border-block: 1px solid var(--border);
+}
+.prepare-summary > div { min-width: 0; padding: 13px 14px 13px 0; }
+.prepare-summary > div + div { padding-inline: 14px 0; border-left: 1px solid var(--border); }
+.prepare-summary dt { color: var(--muted); font-size: 12px; }
+.prepare-summary dd { margin: 4px 0 0; font-size: 16px; font-weight: 650; line-height: 23px; overflow-wrap: anywhere; }
+.prepare-summary dd span { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 450; }
+.prepare-toggle {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: start;
+  gap: 11px;
+  min-height: 44px;
+  margin: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  cursor: pointer;
+  background: var(--bg);
+  transition: border-color 145ms ease, background-color 145ms ease;
+}
+.prepare-toggle:has(input:checked) { border-color: var(--selected-border); background: var(--selected); }
+.prepare-toggle > input { width: 18px; height: 18px; min-height: 0; margin: 2px 0 0; accent-color: var(--primary); }
+.prepare-toggle > span { min-width: 0; }
+.prepare-toggle b { display: block; font-size: 14px; line-height: 22px; }
+.prepare-toggle small,
+.prepare-code p,
+.prepare-hint { display: block; color: var(--muted); font-size: 12px; font-weight: 450; line-height: 20px; }
+.prepare-toggle small { margin-top: 3px; }
+.prepare-code p { margin-top: 6px; }
+.prepare-callout, .prepare-confirmation { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
+.prepare-callout { color: var(--muted); }
+.prepare-callout svg { color: var(--accent); margin-top: 2px; }
+.prepare-confirmation { color: var(--success); animation: prepare-confirm 145ms ease-out both; }
+.prepare-confirmation svg { margin-top: 2px; }
+.prepare-actions {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 13px;
+  border-top: 1px solid var(--border);
+}
+.guide-planner-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 15px;
+  margin: 14px 0;
+  padding: 14px 0;
+  border-block: 1px solid var(--border);
+}
+.guide-planner-code > div { flex: 1 1 170px; min-width: 0; }
+.guide-planner-code p { font-size: 12px; line-height: 20px; }
+.guide-planner-code > .prepare-hint { flex-basis: 100%; }
+@keyframes prepare-confirm {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 540px) {
+  .prepare-summary > div { padding-inline: 0 9px; }
+  .prepare-summary > div + div { padding-inline: 10px 0; }
+  .prepare-actions > .button { flex: 1 1 135px; }
+  .prepare-actions > .primary { flex-basis: 100%; }
+  .primary-actions:has(.game-preparation-trigger) > .button { min-width: 0; padding-inline: 7px; gap: 5px; font-size: 13px; }
+  .primary-actions:has(.game-preparation-trigger) > .button svg { width: 15px; height: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prepare-confirmation { animation: none; }
+  .prepare-toggle { transition: none; }
+}

@@ -1,0 +1,55 @@
+.pivot {
+  color:var(--text); margin:0 0 12px; border:1px solid #5b73bc;
+  border-radius:14px; background:linear-gradient(105deg,#203d76,#1c2555 78%);
+  font-size:14px; word-break:keep-all; overflow-wrap:anywhere;
+}
+.pivot summary,.pivot-label,.pivot-members,.pivot-members button,.pivot-parts,.pivot-item {display:flex; align-items:center;gap:8px}
+.pivot summary {min-height:44px;cursor:pointer;padding:0 14px;font-weight:700;list-style:none;}
+.pivot summary>span {font-size:12px;color:#c3d6fc;font-weight:500}
+.pivot summary>svg:first-child,.pivot-label button,.pivot b {color:#8ffaff}
+.pivot summary>svg:last-child {margin-left:auto}
+.pivot[open] summary>svg:last-child {transform:rotate(180deg)}
+.pivot-grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;border-top:1px solid #475c94;padding:10px 16px 16px}
+.pivot-grid section {min-width:0}
+.pivot-label {justify-content:space-between;min-height:44px}
+.pivot button,.pivot input {min-height:44px;border-radius:9px;font-size:14px;color:inherit}
+.pivot button {border:1px solid transparent;background:none;cursor:pointer}
+.pivot .pivot-label button {color:#8ffaff}
+.pivot input {width:100%;margin:8px 0 4px;padding:0 12px;background:#101b40;border:1px solid #728bd0}
+.pivot input::placeholder {color:#b9c9f2}
+.pivot-members {flex-wrap:wrap;gap:6px}
+.pivot-members button {padding:4px 8px;gap:5px;background:#121e44}
+.pivot .portrait {width:29px;height:29px;border-radius:6px}
+.pivot-parts {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.pivot-parts button {display:grid;place-items:center;padding:3px}
+.pivot-parts .portrait {width:min(100%,35px);height:auto;aspect-ratio:1}
+.pivot-results {display:flex;flex-direction:column;gap:7px}
+.pivot-results>strong {padding:10px 0}
+.pivot-results button {position:relative;padding:10px 32px 10px 12px;text-align:left;background:#121f45;line-height:1.55}
+.pivot-results button>svg {position:absolute;right:9px;top:calc(50% - 8px)}
+.pivot-results button>span {display:block;font-size:13px;color:#cfddfb}
+.pivot-results b {margin-left:6px;font-size:13px}
+.pivot-results .pivot-item {display:flex;margin:5px 0;color:#ffe299;font-weight:650}
+.pivot button:hover,.pivot button[aria-pressed=true] {background:#1d486b;border-color:#72e0fa}
+.pivot p {margin:10px 14px 16px;color:#d7e6ff;line-height:1.55}
+.pivot :focus-visible {outline:2px solid #8ffaff; outline-offset:2px}
+@media(max-width:930px){.pivot-grid{grid-template-columns:minmax(0,1fr);gap:8px;padding:6px 10px 12px}}
+@media(max-width:440px){.pivot-parts{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference) {
+  .pivot[open] .pivot-grid,.pivot-results button {animation:pivot-in .18s ease-out}
+  @keyframes pivot-in {from{opacity:.4;transform:translateY(4px)}}
+}
+
+.pivot-results .pivot-keep {color:#a2f8ed}
+.pivot-formula,.pivot-formula span {display:flex;align-items:center;gap:6px}
+.pivot-formula {flex-wrap:wrap;margin-top:10px;font-size:13px;color:#cfddfb}
+.pivot-formula span:last-child {color:#ffe299}
+.pivot-formula .portrait {width:24px;height:24px}
+@media(max-width:540px) {
+  .pivot-members {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pivot-members button {font-size:13px;justify-content:flex-start}
+  .pivot-members button svg {flex-shrink:0;margin-left:auto}
+  .pivot-results button>span {margin-top:3px}
+}
+.field-tools h2 {min-width:0;overflow-wrap:anywhere;word-break:keep-all}
+.field-tools .flip-field {flex-shrink:0}

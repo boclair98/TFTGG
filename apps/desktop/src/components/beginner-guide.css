@@ -1,0 +1,187 @@
+.beginner {
+  max-width: 1328px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  font-size: 14px;
+  line-height: 22px;
+  word-break: keep-all;
+}
+.first-heading, .first-section-title, .first-actions, .first-unit h3,
+.first-recipe, .first-result, .first-parts, .first-parts > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.first-heading, .first-section-title { justify-content: space-between; }
+.first-heading { margin-bottom: 24px; gap: 16px; }
+.first-heading p { color: var(--muted); margin-top: 6px; font-size: 15px; }
+.first-heading strong { color: var(--star); font-weight: 650; }
+.first-layout {
+  display: grid;
+  grid-template-columns: minmax(0,1.42fr) minmax(406px,1fr);
+  grid-template-areas: "field stages" "field builds";
+  gap: 18px 20px;
+}
+.first-layout > section {
+  min-width: 0;
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--panel-radius);
+}
+.first-section-title { margin-bottom: 14px; }
+.first-section-title h2 { font-size: 17px; line-height: 24px; }
+.first-section-title > span, .step-level > span, .first-unit small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 19px;
+}
+.first-field { grid-area: field; display: flex; flex-direction: column; }
+.beginner .battlefield-container { width: 100%; display: flex; flex-direction: column; flex: 1; }
+.beginner .battlefield-scroll { flex: 1; display: grid; align-items: center; }
+.beginner .battlefield { --gap: 4px; --hex: min(88px,calc((100cqi - var(--gap) * 6.5 - 2px) / 7.5)); }
+.beginner .hex-cell.selected { background: var(--star); }
+.beginner .hex-cell:focus-visible { background: white; }
+.beginner .hex-cell:focus-visible .hex-face { inset: 4px; }
+.beginner .hex-cell:disabled { opacity: .68; }
+.first-unit {
+  display: flex;
+  align-items: center;
+  margin-top: 14px;
+  background: var(--raised);
+  border-radius: var(--control-radius);
+  min-height: 106px;
+}
+.first-unit .portrait {
+  width: 29%;
+  align-self: stretch;
+  height: auto;
+  border: 0;
+  border-radius: var(--control-radius) 0 0 var(--control-radius);
+  mask-image: linear-gradient(90deg,black 68%, transparent);
+}
+.first-unit .portrait img[data-wide] { object-position: 70% center; }
+.first-unit > div { padding: 14px 14px 14px 4px; }
+.first-unit h3 { font-size: 19px; }
+.first-unit h3 > span { color: var(--star); font-size: 14px; }
+.first-unit small { margin-left: 4px; }
+.first-unit p { margin-top: 6px; color: #dce2f1; }
+.first-stages { grid-area: stages; }
+.first-steps { display: grid; gap: 7px; }
+.first-steps button {
+  display: grid;
+  grid-template-columns: 52px 112px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  min-height: 62px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  color: var(--text);
+  background: var(--raised);
+  font-size: 14px;
+  font-weight: 550;
+}
+.first-steps button:hover { background: var(--hover); }
+.first-steps button[aria-pressed="true"] { border-color: var(--accent); background: var(--selected); }
+.first-steps button[aria-pressed="true"] :is(.step-level b,svg) { color: var(--accent); }
+.step-level { display: grid; line-height: 20px; }
+.step-level b { font-size: 15px; }
+.step-portraits { display: flex; gap: 3px; }
+.step-portraits .portrait { width: 35px; height: 35px; }
+.step-tip { margin-top: 13px; color: #d5dbee; }
+.first-builds { grid-area: builds; }
+.first-recipe { width: 100%; gap: 16px; flex-wrap: nowrap; min-height: 80px; text-align: left; padding: 5px;
+  color: var(--text); border: 1px solid transparent; background: transparent; border-radius: var(--control-radius); }
+.first-recipe + .first-recipe { margin-top: 6px; }
+.first-wearer { display: grid; justify-items: center; min-width: 60px; gap: 3px; line-height: 18px; }
+.first-wearer strong { font-weight: 600; }
+.first-result { font-size: 16px; font-weight: 650; }
+.first-result .portrait { width: 30px; height: 30px; }
+.first-parts { margin-top: 6px; color: #d5dbee; }
+.first-parts > span { gap: 5px; }
+.first-parts b { color: var(--accent); }
+.first-parts .portrait { width: 24px; height: 24px; }
+.starter-window .guide-header { padding: 8px 14px; background: var(--chrome); }
+.starter-window .brand { font-size: 18px; }
+.starter-window .brand svg { width: 22px; height: 24px; }
+.starter-window .guide-header h1 { font-size: 17px; line-height: 24px; }
+.first-recipe > svg { color: var(--muted); margin-left: auto; }
+.first-recipe:hover { background: var(--raised); }
+.first-recipe[aria-pressed="true"] { border-color: var(--selected-border); background: var(--selected); }
+.first-recipe[aria-pressed="true"] > svg { color: var(--accent); }
+.first-result { line-height: 22px; }
+@media (max-width: 1130px) {
+  .first-layout { gap: 14px; }
+  .first-layout > section { padding: 15px; }
+  .first-steps button { gap: 6px; grid-template-columns: 40px 100px 1fr auto; padding-inline: 9px; }
+  .step-portraits .portrait { width: 31px; height: 31px; }
+}
+@media (max-width: 899px) {
+  .beginner { max-width: 760px; padding: 18px 16px; }
+  .first-heading { margin-bottom: 16px; }
+  .first-layout { grid-template-columns: minmax(0,1fr); grid-template-areas: "stages" "field" "builds"; }
+  .first-layout .first-stages { background: none; padding: 0; border: 0; }
+  .first-stages .first-section-title, .step-portraits, .step-names, .first-steps button > svg { display: none; }
+  .first-steps { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .first-steps button { display: flex; justify-content: center; min-height: 44px; padding: 6px 4px; }
+  .step-level { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: center; gap: 5px; }
+  .first-steps button[aria-pressed="true"] { box-shadow: inset 0 -2px var(--accent); }
+  .step-tip { text-align: center; margin-top: 9px; }
+}
+@media (max-width: 600px) {
+  .beginner { padding: 14px 12px 20px; }
+  .first-heading { margin-bottom: 12px; gap: 12px; }
+  .first-heading h1 { font-size: 22px; line-height: 29px; }
+  .first-heading p { font-size: 14px; line-height: 20px; margin-top: 4px; }
+  .first-actions { width: 100%; }
+  .first-actions .button { flex: 1; padding-inline: 5px; font-size: 14px; gap: 5px; }
+  .first-layout { gap: 10px; }
+  .first-layout > section { padding: 10px; }
+  .first-section-title { margin-bottom: 8px; gap: 4px; }
+  .first-section-title h2 { font-size: 15px; }
+  .first-steps { gap: 5px; }
+  .step-level b { font-size: 14px; }
+  .step-tip { margin-top: 7px; font-size: 13px; line-height: 19px; }
+  .beginner .battlefield-scroll { padding: 4px; }
+  .beginner .battlefield { --gap: 1.5px; }
+  .beginner .cell-name { left: 0; right: 0; letter-spacing: -.4px; }
+  .beginner .board-axis { line-height: 16px; }
+  .first-unit { min-height: 86px; margin-top: 8px; }
+  .first-unit .portrait { width: 24%; }
+  .first-unit > div { padding: 8px 6px 8px 0; }
+  .first-unit h3 { font-size: 16px; line-height: 20px; gap: 5px; }
+  .first-unit small { margin-left: 0; }
+  .first-unit p { font-size: 13px; line-height: 19px; margin-top: 4px; }
+  .first-recipe { gap: 8px; min-height: 62px; padding: 2px; }
+  .first-recipe + .first-recipe { margin-top: 4px; }
+  .first-wearer { min-width: 48px; gap: 2px; font-size: 13px; }
+  .first-wearer .portrait { width: 40px; height: 40px; }
+  .first-result { font-size: 15px; }
+  .first-result .portrait { width: 26px; height: 26px; }
+  .first-parts { font-size: 13px; gap: 5px; margin-top: 4px; }
+  .first-parts .portrait { width: 21px; height: 21px; }
+  .beginner-compact { padding-block: 8px; }
+  .beginner-compact .first-heading { margin-bottom: 8px; }
+  .beginner-compact .first-heading p { margin-top: 0; }
+  .beginner-compact .first-unit { min-height: 76px; }
+  .beginner-compact .first-layout > section { padding: 8px; }
+  .beginner-compact .first-layout .first-stages { padding: 0; }
+  .beginner-compact .first-layout { gap: 7px; }
+}
+@media (max-width: 410px) {
+  .starter-window .guide-header { gap: 6px; padding-inline: 10px; }
+  .starter-window .brand > span, .first-recipe > svg { display: none; }
+  .first-recipe[aria-pressed="true"] .first-wearer strong::before { content: "✓ "; }
+}
+@media (min-width: 735px) and (max-width: 899px) {
+  .first-builds { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
+  .first-builds .first-section-title { grid-column: 1 / -1; }
+  .first-builds .first-recipe { margin-top: 0; gap: 8px; }
+  .first-recipe > svg { display: none; }
+  .first-parts { font-size: 13px; gap: 5px; }
+  .first-recipe[aria-pressed="true"] .first-wearer strong::before { content: "✓ "; }
+}

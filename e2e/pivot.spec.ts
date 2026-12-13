@@ -1,0 +1,76 @@
+import { expect, test } from '@playwright/test';
+
+const auto='/?guide=1&starter=1&auto=1';
+
+test('남길 기물과 조합 재료로 덱을 바꾼 후 게임 시작 시 착용자와 배치를 연다',async({page})=>{
+  await page.goto('/');
+  await page.locator('.opening-picks button').nth(1).press('Enter');
+  const first=page.locator('.library-detail h1');
+  const title=await first.innerText();
+  const pivot=page.locator('.pivot');
+  await pivot.locator('summary').press('Space');
+  await expect(pivot.locator('.pivot-members button[aria-pressed=true]')).toHaveCount(4);
+  await pivot.getByText('모두 빼기').click();
+  await expect(pivot.locator('.pivot-results button')).toHaveCount(0);
+  const add=pivot.getByRole('searchbox');
+  await add.fill('없는기물');
+  await expect(pivot).toContainText('추가할 기물이 없어요');
+  await add.fill('카이사');
+  await pivot.getByRole('button',{name:/카이사/}).first().press('Enter');
+  await pivot.getByRole('button',{name:'곡궁',exact:true}).click();
+  await pivot.getByRole('button',{name:'쓸데없이 큰 지팡이',exact:true}).click();
+  const top=pivot.locator('.pivot-results button').first();
+  await expect(top).toContainText('구인수의 격노검');
+  await expect(top).toContainText('유지 · 카이사');
+  await top.press('Enter');
+  const target=await first.innerText();
+  expect(target).not.toBe(title);
+  await expect(page.locator('.guide-gear').first()).toContainText('구인수의 격노검');
+  await page.getByRole('button',{name:'이전 덱'}).click();
+  await expect(first).toHaveText(title);
+  await expect(page.locator('.occupied')).toHaveCount(4);
+  await page.getByRole('button',{name:'이전 덱'}).click();
+  await page.goto(auto);
+  await expect(first).toHaveText(target);
+  await expect(page.locator('.guide-gear').first()).toContainText('구인수의 격노검');
+  await expect(pivot).toHaveCount(0);
+  await page.getByRole('button',{name:'전체 덱',exact:true}).click();
+  await page.reload();
+  await expect(page.locator('.opening-picks button')).toHaveCount(3);
+});
+
+test('입문 단계 복원, 재료 중복 선택과 접근 불가 시 비교 중단',async({page})=>{
+  await page.goto('/');
+  await page.locator('.opening-picks button').first().click();
+  await page.getByRole('button',{name:'중반 5레벨 배치'}).press('Enter');
+  const summary=page.locator('.pivot summary');
+  await summary.press('Enter');
+  const sword=page.locator('.pivot-parts button').first();
+  await sword.click(); await sword.click();
+  await expect(page.locator('.pivot-formula')).toContainText('죽음의 검');
+  await sword.press('Escape');
+  await expect(summary).toBeFocused();
+  await page.evaluate(()=>Object.defineProperty(window,'tftgg',{value:{getPracticeStatus:async()=>({tftClientDetected:true})}}));
+  await summary.press('Enter');
+  await expect(page.locator('.pivot')).toContainText('게임이 종료된');
+  await expect(page.locator('.pivot-results')).toHaveCount(0);
+  await page.goto(auto);
+  await expect(page.locator('.occupied')).toHaveCount(5);
+  await expect(page.locator('.pivot')).toHaveCount(0);
+});
+
+test('기물 합류와 반전만 움직이고 동작 줄이기 설정을 지킨다',async({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto('/');
+  await page.locator('.opening-picks button').nth(1).click();
+  await page.locator('.occupied').first().waitFor();
+  const changes=()=>page.locator('.battlefield').evaluate(el=>el.getAnimations({subtree:true}).filter(a=>!(a instanceof CSSAnimation || a instanceof CSSTransition)).length);
+  await page.getByRole('button',{name:'5명',exact:true}).click();
+  await expect(page.locator('.field-tools')).toContainText('합류');
+  expect(await changes()).toBeGreaterThan(0);
+  await page.locator('.flip-field').click();
+  expect(await changes()).toBeGreaterThan(0);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('.flip-field').click();
+  expect(await changes()).toBe(0);
+});

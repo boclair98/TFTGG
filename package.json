@@ -1,0 +1,40 @@
+{
+  "name": "tftgg",
+  "version": "0.10.4",
+  "private": true,
+  "type": "module",
+  "description": "TFTGG 경기 수집·서버·Windows 덱 플래너 앱",
+  "workspaces": [
+    "apps/desktop"
+  ],
+  "overrides": { "tar": "8.1.5" },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check:opgg": "node scripts/check-opgg.mjs",
+    "check:decks": "node scripts/check-opgg.mjs --decks",
+    "check:catalog": "node scripts/check-catalog.mjs",
+    "check:riot": "node --env-file-if-exists=.env.local scripts/collect-riot.mjs --check",
+    "collect:riot": "node --env-file-if-exists=.env.local scripts/collect-riot.mjs",
+    "db:setup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-local-db.ps1",
+    "server:dev": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-api.ps1",
+    "server:test": "services\\api\\gradlew.bat -p services/api test --no-daemon",
+    "data:sync": "node --env-file=.local/server.env scripts/sync-api-data.mjs --version 16.24.1 --set 19",
+    "data:worker": "node --env-file-if-exists=.env.local --env-file=.local/server.env scripts/data-worker.mjs --version 16.24.1 --set 19",
+    "art:restore": "node scripts/sync-tft-art.mjs --restore",
+    "app:dev": "npm run dev --workspace @tftgg/desktop",
+    "app:start": "npm run start --workspace @tftgg/desktop",
+    "app:build": "npm run build --workspace @tftgg/desktop",
+    "app:installer": "npm run dist:win --workspace @tftgg/desktop",
+    "review:html": "node scripts/build-review.mjs",
+    "review:stage": "npm run build --workspace @tftgg/desktop && node scripts/stage-ow-review.mjs",
+    "test:desktop": "npm run test:runtime --workspace @tftgg/desktop",
+    "test:ui": "playwright test",
+    "test": "node scripts/run-node-tests.mjs",
+    "check:syntax": "node --check scripts/check-opgg.mjs && node --check scripts/check-catalog.mjs && node --check scripts/collect-riot.mjs && node --check src/integrations/opgg-decks.mjs && node --check src/integrations/riot-catalog.mjs && node --check src/collection/riot-collector.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}
