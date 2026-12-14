@@ -52,6 +52,7 @@ export function GuideLibrary(props: Props) {
   const lastGuide = guides.find(g=>g.deck.id===recent);
   const resumeTitle = recent==='starter' ? '두 명부터 배우기' : lastGuide && guideTitle(lastGuide);
   const [mode, setMode] = useState<typeof tabs[number][0]>('all');
+  const [condition, setCondition] = useState('all');
   const [query, setQuery] = useState('');
   const [part, setPart] = useState('');
   const [result, setResult] = useState('');
@@ -133,18 +134,22 @@ export function GuideLibrary(props: Props) {
   const filtered = guides.filter(g => {
     if (mode === 'easy' && !g.easyStart) return false;
     if (mode === 'saved' && !saved.has(g.deck.id)) return false;
+    if (condition === 'unlocked' && (!g.supported || g.gates.length)) return false;
+    if (condition === 'repeated' && g.deck.sampleBoards < 2) return false;
     if (part && !itemExample(g,part,result)) return false;
     return terms.every(word => g.terms.includes(word) || normalize(guideTitle(g)).includes(word));
   });
+  const hasCondition = Boolean(query.trim() || part || result || mode !== 'all' || condition !== 'all');
   const pages = Math.ceil(filtered.length / pageSize);
   const current = Math.min(page,Math.max(0,pages-1));
+  const pageList = [...new Set([0,pages-1,current-1,current,current+1].filter(n => n >= 0 && n < pages))].sort((a,b) => a - b);
   function pageTo(n:number) {
     setPage(n);
     host.current?.querySelector('.library-filters')?.scrollIntoView({block:'start'});
     requestAnimationFrame(()=>host.current?.querySelector<HTMLElement>('.guide-result')?.focus({preventScroll:true}));
   }
   function clear() {
-    setQuery(''); setMode('all'); setPart(''); setResult(''); setPage(0);
+    setQuery(''); setMode('all'); setPart(''); setResult(''); setCondition('all'); setPage(0);
     host.current?.querySelector('input')?.focus();
   }
 
@@ -173,10 +178,17 @@ export function GuideLibrary(props: Props) {
               </button>)}
           </div>
           <label className="search-input"><Icon name="search" />
-            <input type="search" aria-label="공략 검색" placeholder="챔피언, 특성, 아이템 검색" value={query}
+            <input type="search" aria-label="공략 검색" placeholder="챔피언, 특성, 아이템" value={query}
               onChange={e => { setQuery(e.target.value); setPage(0); }}/>
             <span role="status">{filtered.length}개</span>
           </label>
+          <select className="library-condition" aria-label="덱 조건" value={condition}
+            onChange={e => { setCondition(e.target.value); setPage(0); }}>
+            <option value="all">모든 조건</option>
+            <option value="unlocked">해금 없음</option>
+            <option value="repeated">2회 이상 관측</option>
+          </select>
+          {hasCondition && <button type="button" className="button ghost compact library-clear" onClick={clear}>조건 지우기<Icon name="close" size={15}/></button>}
         </div>
         <RecipePicker part={part} result={result} easy={mode==='easy'} onChange={(id,item)=>{
           setPart(id); setResult(item); setPage(0);
@@ -192,7 +204,10 @@ export function GuideLibrary(props: Props) {
           <button className="button" onClick={clear}>검색 초기화</button></div>
           : pages > 1 && <div className="guide-pagination">
             <button className="button" disabled={!current} onClick={() => pageTo(current-1)}>이전</button>
-            <span>{current+1} / {pages}</span>
+            {pageList.map((n,i) => <span key={n} className="guide-page-item">{i > 0 && n > pageList[i-1]+1 && <span aria-hidden="true">…</span>}
+              <button type="button" className={`button compact guide-page ${n === current ? 'current' : ''}`}
+                aria-label={`${n+1}페이지${n === current ? ' (현재)' : ''}`} aria-current={n === current ? 'page' : undefined}
+                onClick={() => pageTo(n)}>{n+1}</button></span>)}
             <button className="button" disabled={current+1 === pages} onClick={() => pageTo(current+1)}>다음</button>
           </div>}
       </main>}

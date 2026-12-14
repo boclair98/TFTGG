@@ -1,6 +1,6 @@
 /* Choosing one plan should fit in the floating game window as well. */
 .opening-picks .guide-pick {
-  padding:20px 20px 13px; gap:6px; min-height:185px; align-items:flex-start;
+  padding:15px 18px 11px; gap:5px; min-height:128px; align-items:flex-start;
   text-align:left; justify-content:flex-end; word-break:keep-all;
 }
 .opening-picks .guide-pick > .portrait { height:100%; width:91%; }
@@ -8,19 +8,19 @@
 .opening-picks .pick-label { margin:0; }
 .opening-picks .pick-start {
   display:flex; align-items:center; justify-content:space-between; align-self:stretch; gap:6px;
-  padding-top:11px; margin-top:7px; border-top:1px solid #ffffff40;
+  padding-top:8px; margin-top:5px; border-top:1px solid #ffffff40;
   color:#fff; font-size:14px; font-weight:700; text-shadow:0 1px 4px #131229;
 }
 .pick-start > span,.browse-caption,.browse-caption button,.resume-choice {
   display:flex; align-items:center; gap:6px;
 }
 .opening-picks .opening-faces { gap:4px; }
-.opening-faces .portrait { width:32px; height:32px; border:1px solid #fff9; border-radius:7px; }
+.opening-faces .portrait { width:24px; height:24px; border:1px solid #fff9; border-radius:6px; }
 .opening-picks .guide-pick::before {
   background:linear-gradient(90deg,var(--shade) 5%,color-mix(in srgb,var(--shade) 82%,transparent) 36%,transparent 79%),
     linear-gradient(0deg,#060e30ed 0%,#060e3070 35%,transparent 76%);
 }
-.browse-caption { gap:8px 14px; flex-wrap:wrap; margin:0 0 12px; }
+.browse-caption { gap:8px 14px; flex-wrap:wrap; margin:0 0 8px; }
 .browse-caption h2 { font-size:20px; line-height:1.35; letter-spacing:-.35px; }
 .browse-caption > span { font-size:13px; color:var(--muted); }
 .browse-caption button {
@@ -119,27 +119,22 @@
   }
 }
 @media(max-width:1020px) {
-  .opening-picks .guide-pick { padding:14px 12px 10px; gap:5px; min-height:158px; }
+  .opening-picks .guide-pick { padding:12px 12px 9px; gap:4px; min-height:122px; }
   .opening-picks .guide-pick strong { font-size:19px; }
   .opening-picks .guide-pick .pick-copy,.opening-picks .guide-pick .pick-start { font-size:13px; }
   .opening-faces .portrait { width:24px; height:24px; }
   .opening-picks .opening-faces { gap:2px; }
 }
 @media(max-width:760px) {
-  .opening-picks { grid-template-columns:minmax(0,1fr); gap:10px; margin-bottom:17px; }
-  .opening-picks .guide-pick { padding:13px 15px; gap:3px; min-height:110px; }
-  .opening-picks .guide-pick strong { font-size:20px; }
-  .opening-picks .guide-pick > .portrait { width:78%; }
+  .opening-picks { gap:7px; margin-bottom:6px; }
+  .opening-picks .guide-pick { padding:50px 3px 9px; gap:2px; min-height:106px; align-items:center; text-align:center; }
+  .opening-picks .guide-pick strong { font-size:clamp(12px,3.4vw,16px); }
+  .opening-picks .guide-pick > .portrait { width:100%; height:76%; inset:0 0 auto; }
+  .opening-picks .guide-pick > .portrait img { object-position:77% 30%; }
   .opening-picks .guide-pick::before {
-    background:linear-gradient(90deg,var(--shade) 23%,color-mix(in srgb,var(--shade) 86%,transparent) 41%,transparent 80%),
-      linear-gradient(0deg,#0b1230a1,transparent 68%);
+    background:linear-gradient(0deg,var(--shade) 25%,color-mix(in srgb,var(--shade) 88%,transparent) 40%,transparent 76%);
   }
-  .opening-picks .pick-start { border:0; margin:0; padding:0; position:absolute; bottom:10px; right:10px; }
-  .opening-picks .pick-start .opening-faces { display:none; }
-  .opening-picks .pick-start > span:last-child {
-    background:#081538de; padding:6px 9px; color:var(--ink); border:1px solid #ffffff66; border-radius:8px;
-  }
-  .opening-picks .pick-start svg { width:13px; }
+  .opening-picks .pick-start,.opening-picks .pick-label > span,.opening-picks .guide-pick .pick-copy { display:none; }
   .browse-caption { display:grid; grid-template-columns:1fr auto; margin-bottom:10px; gap:2px; }
   .browse-caption h2 { font-size:18px; }
   .browse-caption > span { grid-column:1 / -1; font-size:12px; }

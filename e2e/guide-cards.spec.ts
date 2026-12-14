@@ -4,6 +4,26 @@ import {readFileSync} from 'node:fs';
 const library = JSON.parse(readFileSync('apps/desktop/src/guide-library.json','utf8')) as
   typeof import('../apps/desktop/src/guide-library.json');
 
+test('모바일 첫 화면에서 덱을 확인하고 페이지 이동 후 조건을 바꾸거나 지운다',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/');
+  const first=page.locator('.guide-result').first();
+  await expect(first).toBeVisible();
+  await page.evaluate(()=>document.fonts.ready);
+  await expect(first).toBeInViewport({ratio:1});
+  const condition=page.getByRole('combobox',{name:'덱 조건'});
+  await condition.selectOption('repeated');
+  await page.getByRole('button',{name:'2페이지',exact:true}).click();
+  await expect(first).toBeFocused();
+  await expect(page.locator('.shop-stats')).not.toContainText(['관측1회']);
+  await condition.selectOption('unlocked');
+  await expect(first).toBeVisible();
+  for(const row of await page.locator('.shop-stats').all()) await expect(row).toContainText('해금 없음');
+  await page.getByRole('button',{name:'조건 지우기'}).click();
+  await expect(condition).toHaveValue('all');
+  await expect(page.locator('.guide-page.current')).toHaveText('1');
+});
+
 test('세트 19 해금, 시간 제한, 앞뒤 역할과 저비용 시작 조건을 분리한다',async({page})=>{
   await page.goto('/');
   await page.waitForSelector('.guide-result');

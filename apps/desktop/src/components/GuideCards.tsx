@@ -18,7 +18,7 @@ export function GuideShortcuts({show}:{show:(id:string, target?:GuideFocus)=>voi
     <button type="button" className="guide-pick pick-starter" data-pick="starter" onClick={()=>show('starter')}>
       <Portrait entry={champions.get('DA_Gnar19')} variant="splash" eager hideFallback/>
       <Starlight/>
-      <span className="pick-label">입문 예시 · 해금 없이 7명 완성</span>
+      <span className="pick-label">입문 예시<span>· 해금 없이 7명 완성</span></span>
       <strong>두 명부터 차근차근</strong>
       <span className="pick-copy">앞줄 올라프 · 뒷줄 나르</span>
       <span className="pick-start">
@@ -31,7 +31,7 @@ export function GuideShortcuts({show}:{show:(id:string, target?:GuideFocus)=>voi
         onClick={()=>show(guide.deck.id,{champion,item,opening:true})}>
         <Portrait entry={champions.get(champion)} variant="splash" eager hideFallback/>
         <Starlight/>
-        <span className="pick-label">{trait} · 완성 {guide.steps.length}명</span>
+        <span className="pick-label">{trait}<span>· 완성 {guide.steps.length}명</span></span>
         <strong>{title}</strong>
         <span className="pick-copy"><Portrait entry={items.get(item)} eager/>{name(champion)} · {items.get(item)!.name}</span>
         <span className="pick-start">
@@ -109,6 +109,7 @@ export function GuideCard({guide,focus,saved,onSave,onOpen}: CardProps) {
       </span>
       <Lineup guide={guide} highlight={focus}/>
       <span className="composition-stats shop-stats">
+        <span><span>관측</span><b>{count}회</b></span>
         <span><span>상점 조건</span><b>{locks ? '해금 '+locks+'명' : !guide.supported || gates.length ? '확인 필요' : '해금 없음'}</b>
           {gates.some(g=>g.disputed) && locks>0 && <small>추가 확인 필요</small>}</span>
       </span>
