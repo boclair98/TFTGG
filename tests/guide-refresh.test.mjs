@@ -16,12 +16,14 @@ test('guide refresh skips stale data and preserves the last complete snapshot on
   const detail={composition:row,placements:[{placement:1,boards:2}],units:[]};
   t.mock.method(globalThis,'fetch',async url=>Response.json(url.endsWith('/catalog')?catalog:
     url.endsWith('/insights')?detail:{items:[row],totalPages:1,totalElements:1,dataSummary:summary}));
-  await writeFile(output,JSON.stringify({asOf:'2026-12-09T00:00:00Z',catalog,decks:[{id:row.id,sampleBoards:1}]}));
   const refresh=()=>buildGuideLibrary({output,refresh:true});
   assert.equal(await refresh(),true);
-  const snapshot=await readFile(output,'utf8');
-  assert.equal(JSON.parse(snapshot).decks[0].sampleBoards,2);
   assert.equal(await refresh(),false);
+  summary.lastIngestedAt='2026-12-10T12:00:00Z';
+  row.sampleBoards=summary.boards=detail.placements[0].boards=3;
+  assert.equal(await refresh(),true);
+  const snapshot=await readFile(output,'utf8');
+  assert.equal(JSON.parse(snapshot).decks[0].sampleBoards,3);
   summary.lastIngestedAt='2026-12-11T00:00:00Z';
   detail.placements=[];
   await assert.rejects(refresh);

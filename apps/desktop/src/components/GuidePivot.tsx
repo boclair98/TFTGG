@@ -6,13 +6,19 @@ import { Portrait } from './Portrait';
 import { Icon } from './Icon';
 import './guide-pivot.css';
 
+function formatNames(ids: string[]) {
+  const counts = new Map<string, number>();
+  for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return [...counts.entries()].map(([id, n]) => n > 1 ? `${name(id)} ×${n}` : name(id)).join(', ');
+}
+
 // Each selected copy can be retained once. A recipe is a filter, not an assumed inventory.
 export function pivotOptions(current:string, keep:string[], part:string, result:string, owned:string[] = []) {
   const counts = new Map<string,number>();
   for (const id of keep) counts.set(id,(counts.get(id) ?? 0)+1);
   if (!keep.length && !part && !owned.length) return [];
   return guides.flatMap(guide=>{
-    if (guide.deck.id===current) return [];
+    if (guide.deck.id===current || guide.deck.unitIds.length < 6) return [];
     const match=rosterMatches(guide.deck,counts);
     if (keep.length && !match.matchedIds.length) return [];
     const gear = guide.gear.filter(e=>part && recipes.get(e.item)?.includes(part) && (!result || e.item===result));
@@ -23,22 +29,30 @@ export function pivotOptions(current:string, keep:string[], part:string, result:
     });
     if (owned.length && !equipment.length) return [];
     match.matchingItemIds=equipment.map(e=>e.item);
-    const retainedWearers=equipment.filter(e=>match.matchedIds.includes(e.champion)).length;
+    const craftWearerMatch = part ? Number(gear.some(e=>match.matchedIds.includes(e.champion))) : 0;
+    const retainedWearers=equipment.filter(e=>match.matchedIds.includes(e.champion)).length + craftWearerMatch;
     const focus = gear.find(e=>match.matchedIds.includes(e.champion)) ?? gear[0] ?? equipment[0];
     const out=[...keep];
     for (const id of match.matchedIds) out.splice(out.indexOf(id),1);
     return [{...match,guide,focus,out,equipment,retainedWearers}];
   }).sort((a,b)=>b.matchedIds.length-a.matchedIds.length || b.equipment.length-a.equipment.length ||
-    b.retainedWearers-a.retainedWearers || compareCandidates(a,b)).slice(0,3);
+    b.retainedWearers-a.retainedWearers || b.guide.deck.sampleBoards-a.guide.deck.sampleBoards ||
+    compareCandidates(a,b)).slice(0,3);
 }
 
 export type PivotDraft = {keep:string[]; part:string; result:string; owned:string[]};
-type Props = {current:string; roster:string[]; compare:(id:string,focus?:GuideFocus,draft?:PivotDraft)=>void;
+export type PivotCompare = (id:string,focus?:GuideFocus,draft?:PivotDraft)=>void;
+type Props = {current:string; roster:string[]; compare:PivotCompare;
   draft?:PivotDraft};
 export function GuidePivot({current,roster,compare,draft}:Props) {
   const [open,toggle]=useState(!!draft);
   const [access,setAccess]=useState<'checking'|'ready'|'blocked'>('checking');
-  const [keep,select]=useState<string[]>(draft?.keep ?? []);
+  const rosterKey=roster.join(',');
+  const [selection,setSelection]=useState({rosterKey,keep:draft?.keep ?? roster});
+  const select=(keep:string[])=>setSelection({rosterKey,keep});
+  // A stage change replaces the board, but the chosen recipe still applies.
+  if (selection.rosterKey!==rosterKey) select(roster);
+  const {keep}=selection;
   const [part,setPart]=useState(draft?.part ?? '');
   const [result,setResult]=useState(draft?.result ?? '');
   const [query,search]=useState('');
@@ -73,7 +87,7 @@ export function GuidePivot({current,roster,compare,draft}:Props) {
   const reset=()=>{setPart('');setResult('')};
   return <details className="pivot" ref={panel} open={open} onToggle={event=>{
     const isOpen=event.currentTarget.open;
-    if (isOpen && !open) {select(roster);reset();search('');setOwned([]);searchItem('');setAccess('checking')}
+    if (isOpen && !open) setAccess('checking');
     toggle(isOpen);
   }} onKeyDown={e=>{
     if(e.key==='Escape' && open && panel.current){
@@ -124,19 +138,27 @@ export function GuidePivot({current,roster,compare,draft}:Props) {
         </div>}
       </section>
       <section className="pivot-results">
-        <strong aria-live="polite">후보 {options.length}개 · 기물{owned.length?' → 장비':''} 일치순</strong>
+        <strong aria-live="polite">후보 {options.length}개 · 기물{owned.length || part?' → 장비':''} · 관측순</strong>
         {!options.length && <p>{!keep.length && !part && !owned.length?'기물이나 아이템을 골라 보세요.':'일치하는 덱이 없어요. 기물이나 아이템 조건을 줄여 보세요.'}</p>}
-        {options.map(({guide,matchedIds,missingIds,focus,out,equipment})=>
-          <button key={guide.deck.id} onClick={()=>{
+        {options.map(({guide,matchedIds,missingIds,focus,out,equipment})=>{
+          const badges = [...new Map([focus,...equipment].filter((e): e is NonNullable<typeof e> => Boolean(e))
+            .map(e=>[`${e.item}:${e.champion}`,e])).values()];
+          const summary = [
+            keep.length>0 && `${matchedIds.length}/${keep.length}명 유지`,
+            owned.length>0 && `장비 ${equipment.length}/${owned.length}개`,
+            `관측 ${guide.deck.sampleBoards}회`,
+          ].filter(Boolean).join(' · ');
+          return <button key={guide.deck.id} onClick={()=>{
             compare(guide.deck.id,focus ?? {champion:matchedIds[0]},{keep,part,result,owned});
           }}>
-            <strong>{guideTitle(guide)} <b>{keep.length>0 && `${matchedIds.length}/${keep.length}명 유지 `}{owned.length>0 && `장비 ${equipment.length}/${owned.length}개`} · 관측 {guide.deck.sampleBoards}회</b></strong>
-            {[...new Set([focus,...equipment])].map(e=>e && <span key={e.item+e.champion} className="pivot-item"><Portrait entry={items.get(e.item)}/>{items.get(e.item)?.name} → {name(e.champion)}</span>)}
-            {!!matchedIds.length && <span className="pivot-keep">유지 · {matchedIds.map(name).join(', ')}</span>}
-            {!!out.length && <span>교체 · {out.map(name).join(', ')}</span>}
-            {!!missingIds.length && <span>추가 · {missingIds.map(name).join(', ')}</span>}
+            <strong>{guideTitle(guide)} <b>{summary}</b></strong>
+            {badges.map(e=><span key={`${e.item}:${e.champion}`} className="pivot-item"><Portrait entry={items.get(e.item)}/>{items.get(e.item)?.name} → {name(e.champion)}</span>)}
+            {!!matchedIds.length && <span className="pivot-keep">유지 · {formatNames(matchedIds)}</span>}
+            {!!out.length && <span>교체 · {formatNames(out)}</span>}
+            {!!missingIds.length && <span>추가 · {formatNames(missingIds)}</span>}
             <Icon name="arrow" size={16}/>
-          </button>)}
+          </button>;
+        })}
       </section>
     </div>}
   </details>

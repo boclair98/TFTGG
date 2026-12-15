@@ -57,7 +57,8 @@ export function GuideLibrary(props: Props) {
   const [query, setQuery] = useState('');
   const [part, setPart] = useState('');
   const [result, setResult] = useState('');
-  const [priorGuide, setPriorGuide] = useState('');
+  const [priorGuide, setPriorGuide] = useState<{id:string; draft?:PivotDraft}>();
+  const [detailDraft,setDetailDraft] = useState<PivotDraft>();
   const [focus, selectFocus] = useState<GuideFocus>();
   const [draft,setDraft] = useState<PivotDraft>();
   const [page, setPage] = useState(0);
@@ -82,22 +83,24 @@ export function GuideLibrary(props: Props) {
     } catch { warn('이 창에서만 선택할 수 있어요. 다음 실행에는 선택이 저장되지 않아요.'); }
   }
   function show(id:string, target?:GuideFocus, recommendation?:PivotDraft) {
-    setPriorGuide('');
-    if(id==='starter') stage.current=2;
-    if (id) setDraft(recommendation);
+    setPriorGuide(undefined);
+    setDetailDraft(undefined);
     const pick = recommendation ? 'recommend' : document.activeElement?.getAttribute('data-pick');
+    if(id==='starter' && pick !== 'resume') stage.current=2;
+    if (id) setDraft(recommendation);
     if (id) origin.current = pick ? '[data-pick="'+pick+'"]' : '[data-guide="'+id+'"]';
     previous.current = choice;
-    prepare(id);
+    prepare(id, id === 'starter' ? stage.current : 2);
     if (id) setRecent(id);
     setChoice(id);
     selectFocus(target);
     remember(id);
   }
-  function compare(id:string,target?:GuideFocus) {
+  function compare(id:string,target?:GuideFocus,conditions?:PivotDraft) {
     prepare(id,stage.current);
     setRecent(id);
-    setPriorGuide(choice);
+    setDetailDraft(!target && priorGuide?.id===id ? priorGuide.draft : undefined);
+    setPriorGuide({id:choice,draft:conditions});
     setChoice(id);
     selectFocus(target);
     remember(id);
@@ -132,7 +135,7 @@ export function GuideLibrary(props: Props) {
     }
   }, [choice]);
   const onBack = () => show('');
-  const onPopout = props.onPopout && ((level: number) => { remember(choice); props.onPopout!(level); });
+  const onPopout = props.onPopout && ((level: number) => { if (choice) remember(choice); props.onPopout!(level); });
   const terms = query.trim().toLowerCase().split(/\s+/);
   const filtered = guides.filter(g => {
     if (mode === 'easy' && !g.easyStart) return false;
@@ -159,8 +162,8 @@ export function GuideLibrary(props: Props) {
   return <div className="guide-library" ref={host}>
     {warning && <p className="save-warning" role="alert">{warning}</p>}
     {guide ? <FieldGuide key={guide.deck.id} guide={guide} initialFocus={focus}
-      compare={compare} priorGuide={priorGuide} onBack={onBack} onPopout={onPopout}/> :
-      choice === 'starter' ? <BeginnerGuide {...props} key={choice} onStage={level=>{stage.current=level;prepare('starter',level)}} compare={compare} initialLevel={stage.current} onBack={onBack} onPopout={onPopout}/> :
+      compare={compare} pivotDraft={detailDraft} priorGuide={priorGuide?.id ?? ''} onBack={onBack} onPopout={onPopout}/> :
+      choice === 'starter' ? <BeginnerGuide {...props} key={choice} onStage={level=>{stage.current=level;prepare('starter',level)}} compare={compare} pivotDraft={detailDraft} initialLevel={stage.current} onBack={onBack} onPopout={onPopout}/> :
       <main className="beginner library-list">
         <header className="first-heading">
           <div><h1>이번 판 덱 고르기</h1><p>처음이라면 상점에서 바로 찾을 수 있는 나르와 올라프로 시작해 보세요.</p></div>

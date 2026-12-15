@@ -19,7 +19,11 @@ const fetchPage = page => read('compositions?page=' + page + '&size=100&sort=sam
 const first = await fetchPage(0);
 const timestamp = Date.parse(first.dataSummary.lastIngestedAt);
 assert(Number.isFinite(timestamp));
-const previous = refresh ? JSON.parse(await readFile(output,'utf8')) : null;
+let previous = null;
+if (refresh) {
+  try { previous = JSON.parse(await readFile(output,'utf8')); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+}
 if (previous && timestamp <= Date.parse(previous.asOf)) return false;
 const groups = [...first.items];
 for (let page=1; page<first.totalPages; page++) {

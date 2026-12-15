@@ -1,5 +1,4 @@
-import { GuidePivot } from './GuidePivot';
-import type { GuideFocus } from '../guide-index';
+import { GuidePivot, type PivotCompare, type PivotDraft } from './GuidePivot';
 import { useRef, useState } from 'react';
 import starter from '../../electron/starter-guide.json';
 import { practiceRecipes } from '../practice-recipes';
@@ -40,12 +39,13 @@ type GuideProps = {
   onBack?: () => void;
   initialLevel?: number;
   onStage?: (level:number)=>void;
-  compare?: (id:string,focus?:GuideFocus)=>void;
+  compare?: PivotCompare;
+  pivotDraft?: PivotDraft;
   onPopout?: (level: number) => void;
   onPractice?: () => void;
 };
 
-export function BeginnerGuide({ initialLevel, onPopout, onPractice, onBack, onStage, compare }: GuideProps) {
+export function BeginnerGuide({ initialLevel, onPopout, onPractice, onBack, onStage, compare, pivotDraft }: GuideProps) {
   const fieldRef = useRef<HTMLElement>(null);
   const [stage, setStage] = useState(() => stages.find(value => value.level === initialLevel) ?? stages[2]);
   const [selectedId, setSelectedId] = useState('DA_Gnar19');
@@ -88,7 +88,7 @@ export function BeginnerGuide({ initialLevel, onPopout, onPractice, onBack, onSt
       {!onPopout && <TeamCode deck={{unitIds:deck.units.map(u=>u.characterId)}}/>}
     </header>
 
-    {onPopout && compare && <GuidePivot current="starter" roster={activeIds} compare={compare}/>}
+    {onPopout && compare && <GuidePivot current="starter" roster={activeIds} compare={compare} draft={pivotDraft}/>}
     <div className="first-layout">
       <section className="first-stages" aria-label="레벨별 예시">
         <div className="first-section-title"><h2>단계별 배치</h2><span>내 레벨에 맞춰 보세요</span></div>

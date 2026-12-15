@@ -1,4 +1,4 @@
-import { GuidePivot } from './GuidePivot';
+import { GuidePivot, type PivotCompare, type PivotDraft } from './GuidePivot';
 import { useEffect, useState } from 'react';
 import library from '../guide-library.json';
 import { guideBoard } from '../example-placement';
@@ -28,8 +28,8 @@ function readState(guide:GuideInfo, initialFocus?:GuideFocus) {
   return fresh;
 }
 
-export function FieldGuide({guide, initialFocus, compare, priorGuide, onBack, onPopout}:{
-  guide:GuideInfo; initialFocus?:GuideFocus; compare:(id:string,focus?:GuideFocus)=>void; priorGuide:string; onBack:()=>void; onPopout?:(level:number)=>void;
+export function FieldGuide({guide, initialFocus, compare, pivotDraft, priorGuide, onBack, onPopout}:{
+  guide:GuideInfo; initialFocus?:GuideFocus; compare:PivotCompare; pivotDraft?:PivotDraft; priorGuide:string; onBack:()=>void; onPopout?:(level:number)=>void;
 }) {
   const {deck, steps} = guide;
   const [alternatives] = useState(()=>similarGuides(deck));
@@ -99,7 +99,7 @@ export function FieldGuide({guide, initialFocus, compare, priorGuide, onBack, on
     </header>
     {!teamCode(deck.unitIds) && <p className="no-team-code">이 조합은 팀 코드가 확인되지 않아 배치와 장비만 보여 드려요.</p>}
     {notice && <p role="alert">{notice}</p>}
-    {onPopout && <GuidePivot current={deck.id} roster={units.map(u=>u.characterId)} compare={compare}/>}
+    {onPopout && <GuidePivot current={deck.id} roster={units.map(u=>u.characterId)} compare={compare} draft={pivotDraft}/>}
     <ShopPlan guide={guide} selected={unit.id} next={next?.characterId} opening={view.size===4 && !!guide.easyStart}/>
     <div className="guide-columns">
       <section className="field-layout">
@@ -145,8 +145,8 @@ export function FieldGuide({guide, initialFocus, compare, priorGuide, onBack, on
         </div>
         </div>
         <section className="guide-panel stage-plan" aria-label="단계별 구매와 배치">
-          <h3>단계별 구매와 배치 예시</h3>
-          <p>각 단계에서 새로 합류하는 기물입니다. 실제 상점 순서와 다를 수 있어요.</p>
+          <h3>단계별 예시 · 합류하는 기물</h3>
+          <p>완성 덱을 비용과 해금 조건 기준으로 나눈 참고 순서예요.</p>
           {[...new Set([Math.min(4,total),Math.min(6,total),total])].map((size,i,limits)=>{
             const additions=steps.slice(limits[i-1] ?? 0,size);
             return <button key={size} aria-pressed={view.size===size} onClick={event=>{
@@ -156,11 +156,14 @@ export function FieldGuide({guide, initialFocus, compare, priorGuide, onBack, on
               <strong>{size===total?'완성':i===0?'초반':'중반'} {size}명 배치</strong>
               {['앞쪽','뒤쪽'].map((label,side)=>{
                 const group=additions.filter(u=>Number(u.cell!>=14)===side);
-                return group.length>0 && <span key={label}><b>{label}</b>{group.map(u=>{
-                  const id=u.characterId;
+                const merged = [...group.reduce((map,u)=>{
+                  map.set(u.characterId,(map.get(u.characterId) ?? 0)+1);
+                  return map;
+                }, new Map<string,number>()).entries()];
+                return merged.length>0 && <span key={label}><b>{label}</b>{merged.map(([id,count])=>{
                   const cost=champions.get(id)?.cost;
                   const gate=guide.gates.find(g=>g.id===id);
-                  return <span key={u.instanceId}>{name(id)} {cost!=null && `${cost}골드`}{gate && (gate.disputed?' · 확인 필요':' · 해금 필요')}</span>;
+                  return <span key={id}>{name(id)}{count>1 && ` ×${count}`} {cost!=null && `${cost}골드`}{gate && (gate.disputed?' · 확인 필요':' · 해금 필요')}</span>;
                 })}</span>;
               })}
             </button>;

@@ -12,8 +12,10 @@ const backFirst = [...backCells, ...frontCells];
 export function guideSteps(ids: string[], champions: ReadonlyMap<string, {cost?: number | null}>) {
   const priority = (id:string) => {
     const cost = champions.get(id)?.cost ?? 99;
-    // Keep cheap, ungated units first. This is a static board, not a shop simulation.
-    return cost + (gateFor(id) ? 2 : 0);
+    const gate = gateFor(id);
+    // Keep cheap, ungated units first, and push level-gated unlocks past the 4-unit opening.
+    const gatePenalty = gate ? (gate.level ?? 4) * 10 : 0;
+    return cost + gatePenalty;
   };
   const sorted = ids.map((characterId, index) => ({
     instanceId:String(index), characterId, itemIds:[], starLevel:1, cell:null,
@@ -25,8 +27,9 @@ export function guideSteps(ids: string[], champions: ReadonlyMap<string, {cost?:
     seen.add(unit.characterId);
     ordered.push(unit);
   }
-  // Keep a frontline and a backline when both exist in the target.
-  const other = ordered.findIndex(u => front.has(u.characterId) !== front.has(ordered[0].characterId));
+  // Keep a frontline and a backline when both exist without pulling high-level unlocks into early slots.
+  const canLead = (id: string) => (gateFor(id)?.level ?? 0) < 7;
+  const other = ordered.findIndex(u => front.has(u.characterId) !== front.has(ordered[0].characterId) && canLead(u.characterId));
   if (other > 1) ordered.splice(1,0,...ordered.splice(other,1));
   ordered.push(...sorted.filter(u => !ordered.includes(u)));
   return examplePlacement(ordered);

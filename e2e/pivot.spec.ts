@@ -57,6 +57,11 @@ test('남길 기물과 조합 재료로 덱을 바꾼 후 게임 시작 시 착�
   await page.getByRole('button',{name:'이전 덱'}).click();
   await expect(first).toHaveText(title);
   await expect(page.locator('.occupied')).toHaveCount(4);
+  await expect(pivot.locator('.pivot-formula')).toContainText('구인수의 격노검');
+  const retained=pivot.locator('.pivot-members button[aria-pressed=true]');
+  await expect(retained).toHaveCount(1);
+  await expect(retained).toHaveAccessibleName('카이사');
+  await expect(top).toContainText('구인수의 격노검 → 카이사');
   await page.getByRole('button',{name:'이전 덱'}).click();
   await page.goto(auto);
   await expect(first).toHaveText(target);
@@ -65,6 +70,29 @@ test('남길 기물과 조합 재료로 덱을 바꾼 후 게임 시작 시 착�
   await page.getByRole('button',{name:'전체 덱',exact:true}).click();
   await page.reload();
   await expect(page.locator('.opening-picks button')).toHaveCount(3);
+});
+
+test('입문 배치가 바뀌면 추천 기물을 갱신하고 비교 후에도 재료를 유지한다',async({page})=>{
+  await page.goto('/');
+  await page.locator('.opening-picks button').first().click();
+  const pivot=page.locator('.pivot');
+  const summary=pivot.locator('summary');
+  const selected=pivot.locator('.pivot-members button[aria-pressed=true]');
+  await summary.click();
+  await expect(selected).toHaveCount(2);
+  await pivot.getByRole('button',{name:'곡궁',exact:true}).click();
+  await pivot.getByRole('button',{name:'쓸데없이 큰 지팡이',exact:true}).click();
+  await page.getByRole('button',{name:'중반 5레벨 배치'}).click();
+  await expect(selected).toHaveCount(5);
+  await pivot.locator('.pivot-results button').first().click();
+  await page.getByRole('button',{name:'이전 덱'}).click();
+  await expect(selected).toHaveCount(5);
+  await expect(pivot.locator('.pivot-formula')).toContainText('구인수의 격노검');
+  await summary.click();
+  await page.getByRole('button',{name:'완성 7레벨 배치'}).click();
+  await summary.click();
+  await expect(selected).toHaveCount(7);
+  await expect(pivot.locator('.pivot-formula')).toContainText('구인수의 격노검');
 });
 
 test('입문 단계 복원, 재료 중복 선택과 접근 불가 시 비교 중단',async({page})=>{
@@ -101,4 +129,30 @@ test('기물 합류와 반전만 움직이고 동작 줄이기 설정을 지킨�
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.locator('.flip-field').click();
   expect(await changes()).toBe(0);
+});
+
+test('추천은 비정상 2명 덱을 빼고 재료·완성품 착용자와 접기 후 입력을 유지한다',async({page})=>{
+  await page.goto('/');
+  const pivot=page.locator('.browse-caption .pivot');
+  await pivot.locator('summary').click();
+  await pivot.getByLabel('다른 기물 추가').fill('그라가스');
+  await pivot.getByRole('button',{name:'그라가스 +',exact:true}).click();
+  const top=pivot.locator('.pivot-results button').first();
+  await expect(top).toContainText('추가 ·');
+  await expect(top).not.toContainText('관측 1회');
+  await pivot.locator('summary').click();
+  await pivot.locator('summary').click();
+  await expect(pivot.locator('.pivot-members button[aria-pressed=true]')).toContainText('그라가스');
+  await pivot.getByText('모두 빼기').click();
+  await pivot.getByLabel('다른 기물 추가').fill('나르');
+  await pivot.getByRole('button',{name:'나르 +',exact:true}).click();
+  await pivot.getByRole('button',{name:'쇠사슬 조끼',exact:true}).click();
+  await pivot.getByRole('button',{name:'음전자 망토',exact:true}).click();
+  await expect(top).toContainText('가고일 돌갑옷 → 나르');
+  const craftTopTitle=await top.locator('strong').first().innerText();
+  await pivot.getByRole('button',{name:'재료 지우기'}).click();
+  await pivot.getByLabel('완성 아이템 추가').fill('가고일');
+  await pivot.getByRole('button',{name:'가고일 돌갑옷 +',exact:true}).click();
+  await expect(top).toContainText('가고일 돌갑옷 → 나르');
+  expect((await top.locator('strong').first().innerText()).split(' ')[0]).toBe(craftTopTitle.split(' ')[0]);
 });

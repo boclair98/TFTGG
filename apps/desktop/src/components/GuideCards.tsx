@@ -138,7 +138,7 @@ export function GuideCard({guide,focus,saved,onSave,onOpen}: CardProps) {
           {pair && <p className="row-pair">{pair.map((id,i)=>
             <span key={i}>{i > 0 && '+ '}<Portrait entry={items.get(id)}/>{items.get(id)!.name}</span>)}</p>}
         </div>
-        <button type="button" className="button" onClick={()=>onOpen(focus ?? example)}>전체 공략 보기<Icon name="arrow" size={16}/></button>
+        <button type="button" className="button" onClick={()=>onOpen(focus)}>전체 공략 보기<Icon name="arrow" size={16}/></button>
       </>}
     </div>
   </article>;
