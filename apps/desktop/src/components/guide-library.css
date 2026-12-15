@@ -39,7 +39,21 @@
 .guide-roster button[aria-pressed=true] { border-color: var(--accent); background: var(--selected); box-shadow: inset 0 -2px var(--accent); }
 .guide-roster .portrait { display: flex; margin: 0 auto 4px; width: 38px; height: 38px; }
 .guide-gear-title { font-size: 17px; margin: 20px 0 10px; }
-.guide-gear { border-top: 1px solid var(--border); padding: 12px 0; gap: 12px; }
+.guide-gear {
+  width:100%;
+  text-align:left;
+  background:none;
+  border:0;
+  border-top:1px solid var(--border);
+  padding:12px 0;
+  gap:12px;
+}
+.guide-gear:hover {color:var(--ice);background:var(--raised)}
+.guide-gear>span:not(.portrait) {min-width:0}
+.gear-picker .muted {margin-bottom:12px;font-size:13px}
+.modal.gear-picker {background:var(--surface)}
+.gear-picker .first-parts {color:var(--muted)}
+.gear-picker .first-parts .portrait {width:22px;height:22px}
 .guide-gear > .portrait { width: 38px; height: 38px; }
 .guide-gear .first-parts { font-size: 13px; }
 @media (max-width: 899px) {

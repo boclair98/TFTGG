@@ -28,6 +28,7 @@
     "app:build": "npm run build --workspace @tftgg/desktop",
     "app:installer": "npm run dist:win --workspace @tftgg/desktop",
     "review:html": "node scripts/build-review.mjs",
+    "trial:html": "node scripts/build-review.mjs --trial",
     "review:stage": "npm run build --workspace @tftgg/desktop && node scripts/stage-ow-review.mjs",
     "test:desktop": "npm run test:runtime --workspace @tftgg/desktop",
     "test:ui": "playwright test",

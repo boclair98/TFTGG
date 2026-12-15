@@ -14,6 +14,7 @@ test('실제 Electron 격리·서버 저장·공략 창·200% 확대·세션 재
   try {
     let page = await app.firstWindow();
     const mainWindowId = await (await app.browserWindow(page)).evaluate(window => window.id);
+    await page.locator('.extra-navigation summary').click();
     await page.getByRole('button', { name: '덱 탐색', exact: true }).click();
     await expect(page.getByRole('heading', { name: '덱 탐색', exact: true })).toBeVisible();
     await expect(page.locator('.composition-row').first()).toBeVisible();
@@ -83,8 +84,10 @@ test('실제 Electron 격리·서버 저장·공략 창·200% 확대·세션 재
     expect(appInfo.packaged).toBe(false);
     if (appInfo.tokenStorage === 'os-encrypted') {
       await app.close(); app = await launch(); page = await app.firstWindow();
+      await page.locator('.extra-navigation summary').click();
       await page.getByRole('button', { name: '덱 탐색', exact: true }).click();
       await expect(page.getByRole('heading', { name: '덱 탐색', exact: true })).toBeVisible();
+      await page.locator('.extra-navigation summary').click();
       await page.getByRole('button', { name: '내 덱', exact: true }).click();
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
     } else {

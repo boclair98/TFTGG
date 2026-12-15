@@ -9,6 +9,7 @@ test('첫 덱은 API 요청 없이 좁은 화면과 보조 창에 맞는다', as
     if (pathname.startsWith('/api/')) calls.push(pathname);
   });
   await page.goto('/');
+  await page.getByRole('button',{name:'메타 덱',exact:true}).click();
   await page.getByRole('button', { name: '입문 예시' }).click();
   await expect(page.locator('.first-unit')).toBeVisible();
   for (const width of [360, 390, 768, 900, 1440]) {
@@ -41,6 +42,7 @@ test('첫 덱과 공략 창에서 서버 없이 단계, 배치와 장착 대상�
   const app = await electron.launch({ args: [path.resolve('apps/desktop'), `--test-user-data-dir=${profile}`], env });
   try {
     const page = await app.firstWindow();
+    await page.getByRole('button',{name:'메타 덱',exact:true}).click();
     await page.getByRole('button', { name: '입문 예시' }).click();
     await expect(page.locator('.first-unit')).toContainText('나르');
     await expect(page.locator('.hex-cell.occupied')).toHaveCount(2);

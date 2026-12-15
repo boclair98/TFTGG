@@ -7,8 +7,9 @@ import { examplePlacement } from './example-placement';
 import type { Catalog, Composition, CompositionInsights, CompositionPage, DeckInput, DeckUnit } from './types';
 
 export type PracticeInput = { units: DeckUnit[]; itemIds: string[] };
+type BundledRoster = typeof library.decks[number] & {setNumber:number};
 export type PracticeCandidate = {
-  composition: Composition;
+  composition: Composition | BundledRoster;
   matchedIds: string[];
   missingIds: string[];
   insights: CompositionInsights | null;
@@ -45,8 +46,16 @@ function exactComposition(actual: Composition, expected: Composition) {
     && actual.unitIds.every((id, index) => id === expected.unitIds[index]);
 }
 
-export function observedItems(insights: CompositionInsights | null, composition: Composition, itemIds: ReadonlySet<string>) {
+export function observedItems(insights: CompositionInsights | null, composition: PracticeCandidate['composition'], itemIds: ReadonlySet<string>) {
   const result = new Map<string, Map<string, number>>();
+  if ('equipment' in composition) {
+    for (const {champion,item,count} of composition.equipment) {
+      if (!itemIds.has(item)) continue;
+      if (!result.has(champion)) result.set(champion,new Map());
+      result.get(champion)!.set(item,count);
+    }
+    return result;
+  }
   if (!insights || !exactComposition(insights.composition, composition) || !Array.isArray(insights.units)) return result;
   const champions = new Set(composition.unitIds);
   for (const unit of insights.units) {
@@ -63,7 +72,7 @@ export function observedItems(insights: CompositionInsights | null, composition:
   return result;
 }
 
-function rosterIsKnown(composition: Composition, championIds: ReadonlySet<string>) {
+function rosterIsKnown(composition: PracticeCandidate['composition'], championIds: ReadonlySet<string>) {
   return Array.isArray(composition.unitIds) && composition.unitIds.length > 0 && composition.unitIds.length <= MAX_UNITS
     && composition.unitIds.every(id => championIds.has(id));
 }
@@ -95,6 +104,32 @@ async function allCompositions(readPage: (page: number) => Promise<CompositionPa
   }
   if (found.size !== total || boards !== summary.boards) throw new Error(readAgain);
   return { all: [...found.values()], asOf: summary.lastIngestedAt };
+}
+
+function practiceTargets<T extends PracticeCandidate['composition']>(catalog:Catalog,{deck,looseItems}:ReturnType<typeof inventory>,rows:T[]) {
+  const inventoryCounts = new Map<string, number>();
+  for (const unit of deck.units) inventoryCounts.set(unit.characterId, (inventoryCounts.get(unit.characterId) ?? 0) + 1);
+  const ownedItemIds = [...new Set([...looseItems, ...deck.units.flatMap(unit => unit.itemIds)])]
+    .filter(id => !PRACTICE_COMPONENT_IDS.includes(id));
+  const craftableItemIds = practiceRecipes(catalog, looseItems)
+    .filter(recipe => recipe.missing.length === 0).map(recipe => recipe.itemId);
+  const eligible = rows.map(row => rosterMatches(row, inventoryCounts))
+    .filter(candidate => (!deck.units.length || candidate.matchedIds.length > 0)
+      && deck.units.length + candidate.missingIds.length <= MAX_UNITS);
+  return {eligible,ownedItemIds,craftableItemIds};
+}
+
+export function bundledPractice(catalog:Catalog,input:PracticeInput) {
+  if (catalog.releaseId!==library.catalog.releaseId) throw new Error(wrongSet);
+  const rows = library.decks.filter(row=>row.unitIds.length>=6).map(row=>({...row,setNumber:catalog.setNumber}));
+  const {eligible,ownedItemIds,craftableItemIds} = practiceTargets(catalog,inventory(input,catalog),rows);
+  const candidates = eligible.filter(candidate=>{
+    const ids = new Set(candidate.composition.equipment.map(e=>e.item));
+    candidate.matchingItemIds = ownedItemIds.filter(id=>ids.has(id));
+    candidate.craftableItemIds = craftableItemIds.filter(id=>ids.has(id));
+    return candidate.matchedIds.length || candidate.matchingItemIds.length || candidate.craftableItemIds.length;
+  }).sort(compareCandidates).slice(0,3);
+  return {candidates,considered:rows.length};
 }
 
 export function createPracticeSearch(catalog: Catalog, apiBaseUrl: string) {
@@ -167,22 +202,14 @@ export function createPracticeSearch(catalog: Catalog, apiBaseUrl: string) {
     isCurrent: () => boolean = () => true,
   ): Promise<{ candidates: PracticeCandidate[]; considered: number }> {
     requireCurrent(isCurrent);
-    const { deck, looseItems } = inventory(input, catalog);
-    if (!deck.units.length && !looseItems.length) return { candidates: [], considered: 0 };
+    const owned = inventory(input,catalog);
+    if (!owned.deck.units.length && !owned.looseItems.length) return { candidates: [], considered: 0 };
 
     try {
       await requireScope(isCurrent);
       const source = await getSnapshot();
       requireCurrent(isCurrent);
-      const inventoryCounts = new Map<string, number>();
-      for (const unit of deck.units) inventoryCounts.set(unit.characterId, (inventoryCounts.get(unit.characterId) ?? 0) + 1);
-      const ownedItemIds = [...new Set([...looseItems, ...deck.units.flatMap(unit => unit.itemIds)])]
-        .filter(id => !PRACTICE_COMPONENT_IDS.includes(id));
-      const craftableItemIds = practiceRecipes(catalog, looseItems)
-        .filter(recipe => recipe.missing.length === 0).map(recipe => recipe.itemId);
-      const eligible = source.compositions.map(row => rosterMatches(row, inventoryCounts))
-        .filter(candidate => (!deck.units.length || candidate.matchedIds.length > 0)
-          && deck.units.length + candidate.missingIds.length <= MAX_UNITS);
+      const {eligible,ownedItemIds,craftableItemIds} = practiceTargets(catalog,owned,source.compositions);
       // Score equipment before trimming. A newer server snapshot needs fresh item data.
       if (ownedItemIds.length || craftableItemIds.length) {
         let next = 0;

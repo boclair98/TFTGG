@@ -16,6 +16,7 @@ test('Windows 기기 초안 복구와 지정한 정적 공략의 자동 열기',
   const originalCode = '020SyntheticTFTPlannerCode';
   try {
     let page = await app.firstWindow();
+    await page.locator('.extra-navigation summary').click();
     await page.getByRole('button', { name: '덱 탐색', exact: true }).click();
     await expect(page.locator('.composition-row').first()).toBeVisible();
     await page.getByRole('button', { name: '팀 빌더', exact: true }).click();
@@ -63,6 +64,7 @@ test('Windows 기기 초안 복구와 지정한 정적 공략의 자동 열기',
           tftConfirmed: false, liveDataAvailable: false, checkedAt: new Date().toISOString(), message: '격리된 검증 입력' };
       };
     });
+    await page.locator('.extra-navigation summary').click();
     await page.getByRole('button', { name: '덱 탐색', exact: true }).click();
     await page.getByRole('button', { name: '내 기물로 덱 연습', exact: true }).click();
     await page.getByRole('group', { name: '기물 목록', exact: true }).getByRole('button').first().click();
@@ -94,6 +96,7 @@ test('Windows 기기 초안 복구와 지정한 정적 공략의 자동 열기',
     expect(app.windows()).toHaveLength(1);
 
     await test.step('게임 실행 신호 중에는 보유 기물 기반 연습만 멈춤', async () => {
+      await page.locator('.extra-navigation summary').click();
       await page.getByRole('button', { name: '덱 탐색', exact: true }).click();
       await page.getByRole('button', { name: '내 기물로 덱 연습', exact: true }).click();
       await expect(page.getByText('TFT 클라이언트 실행 중', { exact: true })).toBeVisible();

@@ -32,6 +32,7 @@ test('한 번 눌러 공략 열기와 복사, 권한 거절 후 직접 선택 �
     }}});
   });
   await page.goto('/');
+  await page.getByRole('button',{name:'메타 덱',exact:true}).click();
   await page.locator('.guide-result').first().click();
   await page.setViewportSize({width:360,height:800});
   for (const success of [true,false]){

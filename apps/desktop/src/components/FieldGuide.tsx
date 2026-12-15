@@ -1,4 +1,5 @@
 import { GuidePivot, type PivotCompare, type PivotDraft } from './GuidePivot';
+import type { DeckInput } from '../types';
 import { useEffect, useState } from 'react';
 import library from '../guide-library.json';
 import { guideBoard } from '../example-placement';
@@ -6,8 +7,10 @@ import { champions, items, itemExample, name, overheadGear, recipes, similarGuid
 import { Board } from './Board';
 import { Portrait } from './Portrait';
 import { Icon } from './Icon';
+import { Modal } from './Modal';
 import { TeamCode, teamCode } from './TeamCode';
 import { ShopPlan } from './ShopPlan';
+import { Bookmark } from './GuideCards';
 
 export const targetKey = 'tftgg.play.' + library.catalog.releaseId;
 const stateKey = (id:string) => targetKey + '.' + id;
@@ -28,7 +31,10 @@ function readState(guide:GuideInfo, initialFocus?:GuideFocus) {
   return fresh;
 }
 
-export function FieldGuide({guide, initialFocus, compare, pivotDraft, priorGuide, onBack, onPopout}:{
+export function FieldGuide({guide, initialFocus, compare, pivotDraft, priorGuide, onBack, onPopout, onEdit, recommend, onCodeCopied, saved, onSave, playing, onPlay}:{
+  playing:boolean; onPlay?:(target:GuideFocus)=>void;
+  saved:boolean; onSave?:()=>void;
+  onEdit?:(deck:DeckInput)=>void; recommend?:boolean; onCodeCopied?:()=>void;
   guide:GuideInfo; initialFocus?:GuideFocus; compare:PivotCompare; pivotDraft?:PivotDraft; priorGuide:string; onBack:()=>void; onPopout?:(level:number)=>void;
 }) {
   const {deck, steps} = guide;
@@ -38,6 +44,7 @@ export function FieldGuide({guide, initialFocus, compare, pivotDraft, priorGuide
   const [view, setView] = useState(initial);
   const [change,describe] = useState('');
   const [notice, report] = useState('');
+  const [chooseGear, setChooseGear] = useState(false);
   useEffect(()=>{
     if (!initialFocus) return;
     try {
@@ -87,14 +94,38 @@ export function FieldGuide({guide, initialFocus, compare, pivotDraft, priorGuide
     catch { report('다음 실행에 이 덱을 기억할 수 없어요.'); }
     onPopout?.(7);
   }
+  const gearRows = gear.map(entry => {
+    const item = items.get(entry.item)!;
+    const pair = recipes.get(item.id);
+    const chosen = view.item===entry.item;
+    return <button type="button" className="guide-gear" data-recipe={!!pair} data-chosen={chosen}
+      key={entry.item} aria-pressed={chosen} onClick={()=>{
+        update({item:entry.item});
+        setChooseGear(false);
+      }}>
+      <Portrait entry={item} eager/>
+      <span><strong>{item.name}</strong>
+        {pair ? <span className="first-parts">{pair.map((id, i) =>
+          <span key={i}>{i === 1 && '+ '}<Portrait entry={items.get(id)} eager/>{items.get(id)!.name}</span>)}</span>
+          : <span className="first-parts">{item.id.startsWith('DA_Component_') ? '재료 아이템' : '기본 재료 조합 정보 없음'}</span>}
+      </span>
+      <small>착용 {entry.count}회</small>
+    </button>;
+  });
   return <main className="beginner library-detail">
     <header className="field-heading">
-      <button className="button back-guide" onClick={onBack}><Icon name="arrow" size={16}/>전체 덱</button>
+      <button className="button back-guide" onClick={onBack}><Icon name="arrow" size={16}/>{recommend?'추천 결과':'전체 덱'}</button>
       {priorGuide && <button className="button" onClick={()=>compare(priorGuide)}><Icon name="undo" size={16}/>이전 덱</button>}
-      <div><h1>{guideTitle(guide)}</h1><p>완성 {total}명 · 한국 랭크 기록 {deck.sampleBoards}회{onPopout && !notice && " · 게임 감지 시 이 덱 열기"}</p></div>
+      <div><h1>{guideTitle(guide)}</h1><p>완성 {total}명 · 한국 랭크 기록 {deck.sampleBoards}회{onPopout && !notice && <span className="auto-guide-hint"> · 게임 감지 시 이 덱 열기</span>}</p></div>
       <div className="field-actions">
-        {onPopout && <button className={teamCode(deck.unitIds) ? 'button' : 'button primary'} onClick={start}><Icon name="external"/>작은 창으로 보기</button>}
-        <TeamCode deck={deck} start={onPopout && start} />
+        {onSave && <button className="button save-guide" aria-pressed={saved} aria-label="즐겨찾기" title={saved?'즐겨찾기 해제':'즐겨찾기'} onClick={onSave}>
+          <Bookmark active={saved}/><span>{saved?'저장됨':'즐겨찾기'}</span>
+        </button>}
+        {onPopout && <button className={teamCode(deck.unitIds) ? 'button' : 'button primary'} aria-label="작은 창으로 보기" onClick={start}><Icon name="external"/><span>작은 창<span className="popout-suffix">으로 보기</span></span></button>}
+        {onPlay && <button className="button play-guide" onClick={()=>onPlay({champion:unit.id,item:compactItem?.id})}>
+          {playing?'한 판 이어하기':'이 덱으로 한 판'}<Icon name="arrow" size={16}/>
+        </button>}
+        <TeamCode deck={deck} start={onPopout && start} onCopied={onCodeCopied}/>
       </div>
     </header>
     {!teamCode(deck.unitIds) && <p className="no-team-code">이 조합은 팀 코드가 확인되지 않아 배치와 장비만 보여 드려요.</p>}
@@ -124,12 +155,21 @@ export function FieldGuide({guide, initialFocus, compare, pivotDraft, priorGuide
               <span key={u.instanceId}>{name(u.characterId)} <small>{champions.get(u.characterId)?.cost}골드</small></span>)}
           </div>)}
         </div>}
-        {compactItem && compactParts && <div className="quick-item" aria-live="polite">
+        {compactItem ? <button className="quick-item" aria-haspopup="dialog" onClick={()=>setChooseGear(true)}>
           <Portrait entry={compactItem} eager/>
-            <div><strong>{name(unit.id)} · {compactItem.name}</strong>
-            <div>{compactParts.map((id,i)=><span key={i}>{i===1 && '+ '}<Portrait entry={items.get(id)} eager/>{items.get(id)!.name}</span>)}</div>
-          </div>
+          <span aria-live="polite"><strong>{name(unit.id)} · {compactItem.name}</strong>
+            {compactParts ? <span className="first-parts">{compactParts.map((id,i)=>
+              <span key={i}>{i===1 && '+ '}<Portrait entry={items.get(id)} eager/>{items.get(id)!.name}</span>)}</span>
+              : <span className="first-parts">장비 기록 보기</span>}
+          </span>
+          <Icon name="chevron" size={16}/>
+        </button> : <div className="quick-item" aria-live="polite">
+          <Portrait entry={unit} eager/><span>{name(unit.id)} · 이 덱에서 장비 기록이 없어요.</span>
         </div>}
+        {chooseGear && <Modal title={name(unit.id)+' 장비와 조합법'} className="gear-picker" onClose={()=>setChooseGear(false)}>
+          <p className="muted">장비를 누르면 배치판에서 확인할 수 있어요.</p>
+          {gearRows}
+        </Modal>}
         <Board units={boardUnits} champions={champions} items={items} selectedId={selected.instanceId}
           onEquipment={(u,item)=>update({focus:u.instanceId,item})}
           readonly beginner onCell={cell => {
@@ -169,15 +209,19 @@ export function FieldGuide({guide, initialFocus, compare, pivotDraft, priorGuide
             </button>;
           })}
         </section>
+        {onEdit && <button className="button" onClick={()=>onEdit({
+          name:guideTitle(guide),releaseId:library.catalog.releaseId,notes:'',units
+        })}><Icon name="board" size={16}/>현재 배치로 팀 빌더 열기</button>}
         {alternatives.length > 0 && <details className="guide-panel guide-variants">
-          <summary>비슷한 덱 비교 · 완성 {total}명 기준<Icon name="chevron" size={16}/></summary>
-          {alternatives.map(({guide:g, common, out, add})=>
-            <button type="button" key={g.deck.id} onClick={()=>compare(g.deck.id)} data-alternative={g.deck.id}>
+          <summary>{alternatives[0].swap?'한 명 교체 예시':'비슷한 덱 비교'} · 완성 {total}명 기준<Icon name="chevron" size={16}/></summary>
+          {alternatives.map(({guide:g, common, out, add,swap})=>
+            <button type="button" key={g.deck.id} onClick={()=>compare(g.deck.id,swap?{champion:add[0]}:undefined)} data-alternative={g.deck.id}>
               <Portrait entry={champions.get(add[0] ?? g.leads[0])} eager/>
               <span>
                 <strong>{guideTitle(g)} · {g.steps.length}명</strong> <b>{common}명 유지</b>
-                <span>{out.length > 0 && <em>제외 {out.map(name).join(', ')}</em>}
-                  {add.length > 0 && <em data-add>추가 {add.map(name).join(', ')}</em>}</span>
+                  <span>{swap ? <em data-add>{name(out[0])} → {name(add[0])} · 관측 {g.deck.sampleBoards}회</em> : <>
+                    {out.length > 0 && <em>제외 {out.map(name).join(', ')}</em>}
+                    {add.length > 0 && <em data-add>추가 {add.map(name).join(', ')}</em>}</>}</span>
               </span>
               <Icon name="arrow" size={16}/>
             </button>)}
@@ -197,19 +241,7 @@ export function FieldGuide({guide, initialFocus, compare, pivotDraft, priorGuide
         {duplicate && <p className="muted">같은 이름의 기물은 장착 기록을 합쳐 보여요.</p>}
         {!gear.length && <div className="no-gear"><p>이 조합에서 확인한 장비가 없어요.</p>
           {other && <button className="button" onClick={()=>update({focus:other.instanceId})}>{name(other.characterId)} 장비 보기</button>}</div>}
-        {gear.map(entry => {
-          const item = items.get(entry.item)!;
-          const pair = recipes.get(item.id);
-          return <div className="guide-gear" data-recipe={Boolean(pair)} data-chosen={view.item===entry.item} key={entry.item}>
-            <Portrait entry={item} eager />
-            <div><strong>{item.name}</strong>
-              {pair ? <div className="first-parts">{pair.map((id, i) =>
-                <span key={i}>{i === 1 && '+ '}<Portrait entry={items.get(id)} eager />{items.get(id)!.name}</span>)}</div>
-                : <div className="first-parts">{item.id.startsWith('DA_Component_') ? '재료 아이템' : '기본 재료 조합 정보 없음'}</div>}
-            </div>
-            <small>착용 {entry.count}회</small>
-          </div>;
-        })}
+        {gearRows}
       </section>
     </div>
   </main>;

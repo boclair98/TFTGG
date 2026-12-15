@@ -1,0 +1,92 @@
+.gold-budget {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  color: var(--text, #f3f6fc);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.gold-budget .gold-budget-note {
+  margin: 0;
+  color: #b6c6dc;
+  font-size: 13px;
+}
+
+.gold-budget .gold-budget-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.gold-budget label {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.gold-budget :is(input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #526680;
+  border-radius: 8px;
+  background: #101a2c;
+  color: inherit;
+  color-scheme: dark;
+  font: inherit;
+  font-size: 16px;
+}
+
+.gold-budget input[aria-invalid='true'] {
+  border-color: #ffb8ad;
+}
+
+.gold-budget :is(input, select):focus-visible {
+  outline: 2px solid var(--ice, #68e9d3);
+  outline-offset: 2px;
+}
+
+.gold-budget .gold-budget-error {
+  margin: 0;
+  color: #ffb8ad;
+}
+
+.gold-budget .gold-budget-results {
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid #344966;
+  border-radius: 10px;
+  background: #101a2c;
+}
+
+.gold-budget .gold-budget-results > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 0;
+}
+
+.gold-budget .gold-budget-results > div + div {
+  border-top: 1px solid #2c3b54;
+}
+
+.gold-budget dt {
+  color: #d3dff0;
+  word-break: keep-all;
+}
+
+.gold-budget dd {
+  max-width: 15ch;
+  margin: 0;
+  color: var(--ice, #68e9d3);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align: end;
+}

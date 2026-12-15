@@ -3,11 +3,7 @@ import { champions, starts, guideTitle, itemExample, items, name, recipes, overh
 import { Portrait } from './Portrait';
 import { Icon } from './Icon';
 
-function Starlight() {
-  return <span className="pick-lights" aria-hidden="true"><i/><i/><i/></span>;
-}
-
-function Bookmark({active}: {active:boolean}) {
+export function Bookmark({active}: {active:boolean}) {
   return <svg width="19" height="19" viewBox="0 0 24 24" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden="true">
     <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1Z" />
   </svg>;
@@ -16,10 +12,9 @@ function Bookmark({active}: {active:boolean}) {
 export function GuideShortcuts({show}:{show:(id:string, target?:GuideFocus)=>void}) {
   return <section className="guide-shortcuts opening-picks" aria-label="첫 배치 고르기">
     <button type="button" className="guide-pick pick-starter" data-pick="starter" onClick={()=>show('starter')}>
-      <Portrait entry={champions.get('DA_Gnar19')} variant="splash" eager hideFallback/>
-      <Starlight/>
-      <span className="pick-label">입문 예시<span>· 해금 없이 7명 완성</span></span>
-      <strong>두 명부터 차근차근</strong>
+      <Portrait entry={champions.get('DA_Braum19')} variant="splash" eager hideFallback/>
+      <span className="pick-label">입문 예시<span>· 나르와 올라프</span></span>
+      <strong>배치와 장비 배우기</strong>
       <span className="pick-copy">앞줄 올라프 · 뒷줄 나르</span>
       <span className="pick-start">
         <span className="opening-faces"><Portrait entry={champions.get('DA_Olaf19')} eager/><Portrait entry={champions.get('DA_Gnar19')} eager/></span>
@@ -30,7 +25,6 @@ export function GuideShortcuts({show}:{show:(id:string, target?:GuideFocus)=>voi
       <button key={guide.deck.id} type="button" className={'guide-pick pick-'+color} data-pick={guide.deck.id}
         onClick={()=>show(guide.deck.id,{champion,item,opening:true})}>
         <Portrait entry={champions.get(champion)} variant="splash" eager hideFallback/>
-        <Starlight/>
         <span className="pick-label">{trait}<span>· 완성 {guide.steps.length}명</span></span>
         <strong>{title}</strong>
         <span className="pick-copy"><Portrait entry={items.get(item)} eager/>{name(champion)} · {items.get(item)!.name}</span>

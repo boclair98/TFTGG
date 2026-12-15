@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { errorMessage, getApiBaseUrl } from '../api';
 import { deckInput, MAX_UNITS, newUnit } from '../model';
-import { createPracticePlan, createPracticeSearch, type PracticeCandidate, type PracticeInput } from '../practice';
+import { bundledPractice, createPracticePlan, createPracticeSearch, type PracticeCandidate, type PracticeInput } from '../practice';
 import { craftPracticeItem, PRACTICE_COMPONENT_IDS, practiceRecipes } from '../practice-recipes';
 import type { Catalog, CatalogEntry, Champion, DeckInput } from '../types';
 import { Board } from './Board';
@@ -104,15 +104,19 @@ export function PracticeView({ active, catalog, catalogError, loading, draft, on
     if (!active || !catalog || access !== 'ready' || (!input.units.length && !input.itemIds.length)) return;
     const currentCatalog = catalog;
     let current = true;
+    async function findCandidates() {
+      if (currentCatalog.source==='bundle') return bundledPractice(currentCatalog,input);
+      const base = await getApiBaseUrl();
+      if (!current) return;
+      if (search.current?.base !== base || search.current.catalog !== currentCatalog) {
+        search.current = { base, catalog: currentCatalog, run: createPracticeSearch(currentCatalog, base) };
+      }
+      return search.current.run(input, () => current);
+    }
     async function compare() {
       try {
-        const base = await getApiBaseUrl();
-        if (!current) return;
-        if (search.current?.base !== base || search.current.catalog !== currentCatalog) {
-          search.current = { base, catalog: currentCatalog, run: createPracticeSearch(currentCatalog, base) };
-        }
-        const candidates = await search.current.run(input, () => current);
-        if (!current) return;
+        const candidates = await findCandidates();
+        if (!current || !candidates) return;
         const after = await readAccess();
         if (!current) return;
         setAccess(after);
@@ -226,6 +230,10 @@ export function PracticeView({ active, catalog, catalogError, loading, draft, on
         {access !== 'checking' && <p>{access === 'unknown' ? '잠시 후 실행 상태를 다시 확인해요.' : '게임을 닫으면 이곳에서 연습을 이어갈 수 있어요.'}</p>}</div>
     </div>}
     {loading && <p className="loading-line" role="status">기물과 아이템을 불러오는 중…</p>}
+    {!loading && catalog?.source==='bundle' && <div className="inline-note" role="status">
+      오프라인 · 설치된 세트 {catalog.setNumber} 자료로 연습해요.
+      <button className="button" onClick={onRetry}>서버 다시 연결</button>
+    </div>}
     {!loading && !catalog && <div className="error-box" role="alert"><p>{catalogError || '기물과 아이템을 불러오지 못했어요.'}</p><button className="button" onClick={onRetry}>목록 다시 불러오기</button></div>}
     {catalog && access === 'ready' && <div className="practice-grid">
       <section className="panel practice-input" aria-labelledby="practice-input-title">

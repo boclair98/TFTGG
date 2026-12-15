@@ -11,7 +11,7 @@
   padding-top:8px; margin-top:5px; border-top:1px solid #ffffff40;
   color:#fff; font-size:14px; font-weight:700; text-shadow:0 1px 4px #131229;
 }
-.pick-start > span,.browse-caption,.browse-caption > button,.resume-choice {
+.pick-start > span,.resume-choice {
   display:flex; align-items:center; gap:6px;
 }
 .opening-picks .opening-faces { gap:4px; }
@@ -20,31 +20,20 @@
   background:linear-gradient(90deg,var(--shade) 5%,color-mix(in srgb,var(--shade) 82%,transparent) 36%,transparent 79%),
     linear-gradient(0deg,#060e30ed 0%,#060e3070 35%,transparent 76%);
 }
-.browse-caption { gap:8px 14px; flex-wrap:wrap; margin:0 0 8px; }
-.browse-caption h2 { font-size:20px; line-height:1.35; letter-spacing:-.35px; }
-.browse-caption > span { font-size:13px; color:var(--muted); }
-.browse-caption > button {
-  padding:0; background:none; border:none; color:var(--ice); min-height:44px;
-  font-size:14px; font-weight:650; margin-left:auto;
-}
-.browse-caption > button:hover { text-decoration:underline; }
-.browse-caption .pivot { margin:0 0 0 auto; }
-.browse-caption .pivot[open] { flex-basis:100%; order:3; }
-.browse-caption .pivot:not([open]) + button { margin-left:0; }
 .resume-choice {
   width:100%; min-height:48px; text-align:left; justify-content:space-between; font-size:14px;
   padding:8px 14px; color:var(--ice); background:#172f64; border:1px solid #408eab;
   border-radius:11px; margin-bottom:12px; word-break:keep-all;
 }
 .resume-choice strong { color:#fff; margin-left:auto; }
-.resume-choice:hover { background:#214386; }
+.resume-choice:hover { background:var(--selected); }
 .composition-tags .easy-mark { background:#0f4d5a; color:#89ffdf; }
 .opening-pair { display:flex; gap:4px 10px; flex-wrap:wrap; font-size:13px; font-weight:550; }
 .opening-pair b { color:var(--ice); font-weight:650; }
 .opening-pair > span:last-child b { color:var(--star); }
 .shop-plan {
-  margin:0 0 12px; border:1px solid #836c51; border-radius:14px;
-  background:linear-gradient(105deg,#393046,#182955 75%); padding:14px 18px; word-break:keep-all;
+  margin:0 0 12px; border:1px solid #685b46; border-radius:14px;
+  background:linear-gradient(105deg,#2e2830,var(--surface) 75%); padding:14px 18px; word-break:keep-all;
   display:grid; grid-template-columns: max-content 1fr auto; gap:10px 22px; align-items:center;
 }
 .shop-title { display:grid; gap:4px; }
@@ -70,10 +59,10 @@
 .guide-columns .guide-variants { padding-block:4px; }
 .stage-plan p { margin:5px 0 10px; font-size:13px; color:var(--muted); }
 .stage-plan button {
-  display:grid; gap:5px; width:100%; text-align:left; color:var(--text); background:#101e42;
+  display:grid; gap:5px; width:100%; text-align:left; color:var(--text); background:var(--bg);
   border:1px solid var(--border); border-radius:9px; padding:10px; margin-top:6px; font-size:14px;
 }
-.stage-plan button:hover,.stage-plan button[aria-pressed=true] { border-color:var(--ice); background:#173968; }
+.stage-plan button:hover,.stage-plan button[aria-pressed=true] { border-color:var(--selected-border); background:var(--selected); }
 .stage-plan button > span { display:flex; flex-wrap:wrap; gap:5px 12px; font-size:13px; }
 .stage-plan b { color:var(--ice); }
 .starter-basics {
@@ -114,20 +103,32 @@
 .first-purchases span { white-space:nowrap; }
 .first-purchases small { font-size:12px; color:var(--muted); }
 .quick-item { display:none; }
-@media (max-width:900px) {
+@media (max-width:659px) {
   .quick-item {
-    display:flex; align-items:center; gap:9px; border-radius:9px; margin:0 0 10px;
-    background:#203e73; padding:8px 10px; font-size:14px; line-height:1.4;
+    display:flex; align-items:center; gap:8px; border-radius:9px; margin:0 0 10px;
+    background:var(--raised); padding:8px 9px; font-size:14px; line-height:1.4;
+    border:1px solid var(--control-border); text-align:left;
   }
+  .quick-item:hover {border-color:var(--ice)}
+  .quick-item > svg {margin-left:auto;color:var(--ice)}
   .quick-item > .portrait { width:33px; height:33px; flex:none; }
-  .quick-item > div > div,.quick-item > div > div > span {
-    display:flex; align-items:center; gap:5px; color:#e0ebff; font-size:13px;
-  }
-  .quick-item > div > div { flex-wrap:wrap; margin-top:3px; }
-  .quick-item > div .portrait { width:19px; height:19px; border-radius:4px; }
+  .quick-item .first-parts,.quick-item .first-parts>span {gap:4px;font-size:13px}
+  .quick-item .first-parts {margin-top:3px}
+  .quick-item .first-parts .portrait { width:19px; height:19px; border-radius:4px; }
   .first-field:has(.first-purchases) .battlefield {
     --hex:min(50px,calc((100cqi - var(--gap) * 6.5 - 2px) / 7.5));
   }
+}
+@media(max-width:900px) {
+  section.shop-plan:has(details:not([open])) {
+    display:grid;
+    grid-template-columns:1fr auto;
+    gap:0 6px;
+    padding-block:0 10px;
+  }
+  .shop-plan:has(details:not([open])) .shop-title {margin:0;gap:0 6px;line-height:1.4}
+  .shop-plan:has(details:not([open]))>.gate-row {grid-area:2/1/3/-1}
+  .shop-plan details:not([open]) summary {font-size:13px;gap:4px}
 }
 @media(max-width:1020px) {
   .opening-picks .guide-pick { padding:12px 12px 9px; gap:4px; min-height:122px; }
@@ -146,15 +147,6 @@
     background:linear-gradient(0deg,var(--shade) 25%,color-mix(in srgb,var(--shade) 88%,transparent) 40%,transparent 76%);
   }
   .opening-picks .pick-start,.opening-picks .pick-label > span,.opening-picks .guide-pick .pick-copy { display:none; }
-  .browse-caption { display:grid; grid-template-columns:1fr auto; margin-bottom:10px; gap:2px; }
-  .browse-caption h2 { font-size:18px; }
-  .browse-caption > span { grid-column:1 / -1; font-size:12px; }
-  .browse-caption > button { grid-column:2; grid-row:1; font-size:13px; }
-  .browse-caption .pivot { grid-column:1; grid-row:1; margin:0 auto 0 0; }
-  .browse-caption .pivot[open] { grid-column:1/-1; grid-row:2; width:100%; }
-  .browse-caption .pivot summary { padding-inline:7px; gap:4px; font-size:13px; }
-  .browse-caption .pivot:not([open]) summary span { display:none; }
-  .browse-caption:has(.pivot) > span { grid-column:1/-1; grid-row:3; }
   .starter-window .library-list .first-heading { display:flex; align-items:center; justify-content:space-between; }
   .starter-window .library-list .first-actions { width:auto; }
   .starter-window .library-list .first-actions .button { padding-inline:9px; }

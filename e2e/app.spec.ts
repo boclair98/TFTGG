@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises';
 const API = 'http://127.0.0.1:8080';
 async function ready(page) {
   await page.goto('/');
+  await page.locator('.extra-navigation summary').click();
   await page.getByRole('button', { name: '덱 탐색', exact: true }).click();
   await expect(page.getByRole('heading', { name: '덱 탐색', exact: true })).toBeVisible();
   await expect(page.locator('.composition-row').first()).toBeVisible();
@@ -144,6 +145,7 @@ test('실제 DB 저장·중복 기물·장비·공유·충돌 입력 보존·JSO
     await page.getByRole('button', { name: '새 덱으로 저장', exact: true }).click();
     await expect(page.locator('.conflict-box')).not.toBeVisible();
     await expect(page.getByText('서버에 저장됨', { exact: true })).toBeVisible();
+    await page.locator('.extra-navigation summary').click();
     await page.getByRole('button', { name: '내 덱', exact: true }).click();
     await page.locator('.saved-deck-row').filter({ has: page.getByRole('heading', { name: title, exact: true }) }).getByRole('button', { name: '덱 열기' }).click();
     await expect(page.getByRole('textbox', { name: '덱 이름', exact: true })).toHaveValue(title);
@@ -153,6 +155,7 @@ test('실제 DB 저장·중복 기물·장비·공유·충돌 입력 보존·JSO
     await expect(page.getByText('이 덱의 모든 공유를 종료했어요. 이전 코드는 더 이상 열리지 않습니다.', { exact: true })).toBeVisible();
     expect((await request.get(`${API}/api/v1/shared-decks/${shareCode.slice(6)}`)).status()).toBe(404);
     await page.screenshot({ path: '.local/ui-checks/saved-board.png', fullPage: true });
+    await page.locator('.extra-navigation summary').click();
     await page.getByRole('button', { name: '내 덱', exact: true }).click();
     const search = page.getByRole('searchbox', { name: '내 덱 이름 검색' });
     await search.fill(title);

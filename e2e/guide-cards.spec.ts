@@ -4,10 +4,11 @@ import {readFileSync} from 'node:fs';
 const library = JSON.parse(readFileSync('apps/desktop/src/guide-library.json','utf8')) as
   typeof import('../apps/desktop/src/guide-library.json');
 
-test('모바일 첫 화면에서 덱을 확인하고 페이지 이동 후 조건을 바꾸거나 지운다',async({page})=>{
+test('모바일 덱 목록에서 덱을 확인하고 페이지 이동 후 조건을 바꾸거나 지운다',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.goto('/');
   const first=page.locator('.guide-result').first();
+  await page.getByRole('button',{name:'메타 덱',exact:true}).click();
   await expect(first).toBeVisible();
   await page.evaluate(()=>document.fonts.ready);
   await expect(first).toBeInViewport({ratio:1});
@@ -26,6 +27,7 @@ test('모바일 첫 화면에서 덱을 확인하고 페이지 이동 후 조건
 
 test('세트 19 해금, 시간 제한, 앞뒤 역할과 저비용 시작 조건을 분리한다',async({page})=>{
   await page.goto('/');
+  await page.getByRole('button',{name:'메타 덱',exact:true}).click();
   await page.waitForSelector('.guide-result');
   const check=await page.evaluate(async()=>{
     const {guides,starts}=await import('/src/guide-index.ts');
@@ -63,6 +65,7 @@ test('시작할 덱을 고르면 첫 네 명과 장비가 열리고 다음 판�
   await page.setViewportSize({width:460,height:780});
   const auto='/?guide=1&starter=1&auto=1';
   await page.goto(auto);
+  await page.getByRole('button',{name:'다른 덱',exact:true}).click();
   const choices=page.locator('.opening-picks button');
   await expect(choices).toHaveCount(3);
   await expect(page.locator('.resume-choice')).toHaveCount(0);
@@ -94,6 +97,7 @@ test('챔피언 위의 장비를 목록과 보드에서 골라 재료를 확인�
   await page.goto('/');
   const row = page.locator('.guide-result').first();
   const vayne = row.locator('[data-champion=DA_Vayne19]');
+  await page.getByRole('button',{name:'메타 덱',exact:true}).click();
   const item = vayne.locator('[data-gear=DA_Deathblade]');
   const box=await item.boundingBox();
   expect(box!.y+box!.height).toBeLessThanOrEqual((await vayne.locator('.lineup-face').boundingBox())!.y + 1);
@@ -121,6 +125,7 @@ test('챔피언 위의 장비를 목록과 보드에서 골라 재료를 확인�
 test('재료 2개로 찾은 완성품과 착용자가 상세와 작은 창에 이어진다', async ({page})=>{
   await page.goto('/');
   const parts = page.getByRole('group',{name:'장비 재료'});
+  await page.getByRole('button',{name:'메타 덱',exact:true}).click();
   await parts.getByRole('button',{name:'곡궁'}).press('Enter');
   const recipe = page.locator('.recipe-options button');
   await expect(recipe).toHaveCount(8);
@@ -154,11 +159,13 @@ test('재료 2개로 찾은 완성품과 착용자가 상세와 작은 창에 �
 test('기기별 즐겨찾기, 요약, 다른 조합으로 전환한 뒤 돌아오기',async({page})=>{
   await page.goto('/');
   const first = page.locator('.guide-record').first();
+  await page.getByRole('button',{name:'메타 덱',exact:true}).click();
   const save = first.locator('button[aria-pressed]');
   const expand = first.locator('button[aria-expanded]');
   await save.press('Space');
   await expect(save).toHaveAttribute('aria-pressed','true');
   await page.reload();
+  await page.getByRole('button',{name:'메타 덱',exact:true}).click();
   await page.locator('.library-tabs button').last().click();
   await expect(page.locator('.guide-record')).toHaveCount(1);
   await expand.press('Enter');
@@ -190,6 +197,7 @@ test('360px 장비명 검색은 착용자를 선택하고 상세에 올바른 �
   await page.setViewportSize({width:360,height:800});
   await page.goto('/');
   const input = page.getByRole('searchbox',{name:'공략 검색'});
+  await page.getByRole('button',{name:'메타 덱',exact:true}).click();
   await input.fill('가고일 돌갑옷');
   const first = page.locator('.guide-result').first();
   await expect(first.locator('.composition-item')).toContainText('가고일 돌갑옷');
@@ -214,6 +222,7 @@ test('저장 실패 안내 후에도 검색과 장비가 없는 조합을 열 �
     };
   });
   await page.goto('/');
+  await page.getByRole('button',{name:'메타 덱',exact:true}).click();
   await page.locator('.row-actions button').first().press('Enter');
   await expect(page.getByRole('alert')).toContainText('저장하지 못했어요');
   const missing=library.decks.find(d=>d.equipment.length===0)!;
@@ -222,6 +231,8 @@ test('저장 실패 안내 후에도 검색과 장비가 없는 조합을 열 �
     localStorage.setItem('tftgg.play.'+release+'.'+id,'{corrupt');
   },{id:missing.id,release:library.catalog.releaseId});
   await page.reload();
+  await page.getByRole('button',{name:'메타 덱',exact:true}).click();
+  await page.getByRole('button',{name:/지난 덱 이어 보기/}).click();
   await expect(page.locator('.no-gear')).toContainText('확인한 장비가 없어요');
   await expect(page.locator('.occupied')).toHaveCount(missing.unitIds.length);
 });

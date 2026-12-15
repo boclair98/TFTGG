@@ -28,6 +28,7 @@ test('156개 목표 조합의 인원별 배치와 반전은 중복 기물과 고
 
 test('덱 공략 검색·단계·좌우 반전·보조 창과 자동 열기의 선택 보존',async({page})=>{
   await page.goto('/');
+  await page.getByRole('button',{name:'메타 덱',exact:true}).click();
   await page.getByRole('button',{name:'저비용 시작',exact:true}).click();
   const rows=page.locator('.guide-result');
   await expect(rows.first()).toBeVisible();
@@ -52,7 +53,7 @@ test('덱 공략 검색·단계·좌우 반전·보조 창과 자동 열기의 �
   const nextCount=await page.locator('.occupied').count();
   await page.goto('/?guide=1&starter=1&auto=1');
   await expect(page.locator('.library-detail h1')).toHaveText(newTitle);
-  await page.getByRole('button',{name:/완성 .*명/}).press('Enter');
+  await page.getByRole('group',{name:'예시 인원'}).getByRole('button',{name:/완성 .*명/}).press('Enter');
   await expect(page.locator('.occupied')).toHaveCount(nextCount);
 });
 
@@ -63,6 +64,7 @@ test('Electron 공략 창만 불투명도를 조절하고 창을 닫으면 전�
   const app=await electron.launch({args:[path.resolve('apps/desktop'),'--test-user-data-dir='+profile],env,timeout:45000});
   try{
     const page=await app.firstWindow();
+    await page.getByRole('button',{name:'메타 덱',exact:true}).click();
     expect(await page.evaluate(()=>window.tftgg!.guideDisplay!(80).then(()=>false,()=>true))).toBeTruthy();
     await page.locator('.guide-result').first().click();
     const opened=app.waitForEvent('window');

@@ -27,7 +27,7 @@ export function Modal({ title, children, onClose, wide = false, className = '', 
   return <dialog ref={ref} className={`modal ${wide ? 'modal-wide' : ''} ${footer ? 'modal-fixed-layout' : ''} ${className}`} aria-labelledby={titleId}
     onKeyDown={event => {
       if (event.key !== 'Tab' || !ref.current) return;
-      const focusable = [...ref.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
+      const focusable = [...ref.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), summary, a[href], [tabindex]:not([tabindex="-1"])')]
         .filter(element => element.getClientRects().length > 0);
       const first = focusable[0]; const last = focusable.at(-1);
       if (!first || !last) { event.preventDefault(); ref.current.focus(); return; }

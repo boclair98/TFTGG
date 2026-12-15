@@ -1,22 +1,38 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import type { DeckInput } from '../types';
 import library from '../guide-library.json';
-import { guides, guideTitle, itemExample, searchFocus, normalize, type GuideFocus } from '../guide-index';
+import { champions, guides, guideTitle, itemExample, matchesTerm, name, searchFocus, type GuideFocus } from '../guide-index';
 import { RecipePicker } from './RecipePicker';
 import { FieldGuide, targetKey } from './FieldGuide';
 import { BeginnerGuide } from './BeginnerGuide';
-import { GuideCard, GuideShortcuts } from './GuideCards';
+import { Bookmark, GuideCard, GuideShortcuts } from './GuideCards';
+import { Modal } from './Modal';
+import { Portrait } from './Portrait';
 import { GuidePivot, type PivotDraft } from './GuidePivot';
 import { Icon } from './Icon';
+import { MatchGuide } from './MatchGuide';
+import { matchKey, readMatch, starterStages, type Match } from '../match-plan';
 import './guide-library.css';
 import './field-guide.css';
 import './guide-cards.css';
 
-type Props = Parameters<typeof BeginnerGuide>[0];
+type Props = Parameters<typeof BeginnerGuide>[0] & {
+  startFocused?:boolean;
+  recommend?:boolean;
+  conditions?:PivotDraft;
+  onConditions?:(draft:PivotDraft)=>void;
+  onRecommendationOpen?:(source:'추천'|'즐겨찾기'|'한 판')=>void;
+  onCodeCopied?:()=>void;
+  closeDetail?:Ref<()=>void>;
+  onEdit?:(deck:DeckInput)=>void;
+};
 const lastKey = 'tftgg.guide.' + library.catalog.releaseId;
+const firstMatch:Match = {id:'starter',stage:0,bought:[],crafted:[]};
 const readyKey = 'tftgg.ready.' + library.catalog.releaseId;
 function prepared() {
   try {
     const value=JSON.parse(localStorage.getItem(readyKey) ?? 'null');
+    if (value?.id==='match' && readMatch()) return {id:'match',level:undefined};
     if (value?.id==='starter' && [2,5,7].includes(value.level)) return {id:'starter',level:Number(value.level)};
     const guide=guides.find(g=>g.deck.id===value?.id);
     if (guide) return {id:guide.deck.id,level:undefined};
@@ -39,19 +55,25 @@ function previousChoice(auto:boolean) {
 function loadSaved() {
   try {
     const ids:unknown = JSON.parse(localStorage.getItem(savedKey) ?? '[]');
-    if (Array.isArray(ids)) return new Set(guides.filter(g=>ids.includes(g.deck.id)).map(g=>g.deck.id));
+    if (Array.isArray(ids)) return new Set<string>(ids.filter(id=>guides.some(g=>g.deck.id===id)));
   } catch { /* Invalid or unavailable storage leaves the library usable. */ }
   return new Set<string>();
 }
 
 export function GuideLibrary(props: Props) {
   const auto = new URLSearchParams(location.search).has('auto');
-  const [ready] = useState(()=>auto ? prepared() : undefined);
-  const [recent,setRecent] = useState(()=>ready?.id ?? previousChoice(auto));
-  const [choice, setChoice] = useState(auto ? ready?.id ?? '' : recent);
-  const stage=useRef(ready?.level ?? props.initialLevel ?? 2);
+  const [ready] = useState(()=>props.recommend ? undefined : prepared());
+  const [recent,setRecent] = useState(()=>ready?.id==='match' ? '' : ready?.id ?? previousChoice(auto));
+  const [choice, setChoice] = useState(()=>{
+    if (props.startFocused) return 'match';
+    if (auto) return ready?.id ?? (recent ? '' : 'match');
+    if (props.onPopout || props.recommend) return '';
+    return ready?.id==='match' ? 'match' : previousChoice(false);
+  });
+  const [returnResult, setReturnResult] = useState('');
+  const stage=useRef((auto || props.onPopout ? ready?.level : undefined) ?? props.initialLevel ?? 2);
   const lastGuide = guides.find(g=>g.deck.id===recent);
-  const resumeTitle = recent==='starter' ? '두 명부터 배우기' : lastGuide && guideTitle(lastGuide);
+  const resumeTitle = recent==='starter' ? '배치와 장비 배우기' : lastGuide && guideTitle(lastGuide);
   const [mode, setMode] = useState<typeof tabs[number][0]>('all');
   const [condition, setCondition] = useState('all');
   const [query, setQuery] = useState('');
@@ -60,10 +82,14 @@ export function GuideLibrary(props: Props) {
   const [priorGuide, setPriorGuide] = useState<{id:string; draft?:PivotDraft}>();
   const [detailDraft,setDetailDraft] = useState<PivotDraft>();
   const [focus, selectFocus] = useState<GuideFocus>();
-  const [draft,setDraft] = useState<PivotDraft>();
   const [page, setPage] = useState(0);
   const [saved, setSaved] = useState(loadSaved);
+  const [showSaved, setShowSaved] = useState(false);
+  const savedButton = useRef<HTMLButtonElement>(null);
   const [warning, warn] = useState('');
+  const [match,setMatch] = useState(readMatch);
+  const [ended,setEnded] = useState(0);
+  const [replacement,replace] = useState<Match>();
   const host = useRef<HTMLDivElement>(null);
   const previous = useRef('');
   const origin = useRef('');
@@ -82,19 +108,58 @@ export function GuideLibrary(props: Props) {
       if (auto && id) localStorage.setItem(targetKey,id);
     } catch { warn('이 창에서만 선택할 수 있어요. 다음 실행에는 선택이 저장되지 않아요.'); }
   }
+  function updateMatch(next?:Match) {
+    setMatch(next);
+    if (next && !match) props.onRecommendationOpen?.('한 판');
+    try {
+      if (next) localStorage.setItem(matchKey,JSON.stringify(next));
+      else localStorage.removeItem(matchKey);
+      warn('');
+      if (next && !match) prepare('match');
+    } catch { warn('기기에 저장할 수 없어 이 창에서만 체크할 수 있어요.'); }
+  }
+  function enterMatch(next:Match) {
+    replace(undefined);
+    if (next!==match) updateMatch(next);
+    setChoice('match');
+    if (match) {
+      prepare('match');
+      props.onRecommendationOpen?.('한 판');
+    }
+  }
+  function startMatch(id:string,preferred?:GuideFocus,initialStage=0) {
+    if (match?.id===id) return enterMatch(match);
+    const next = {id,preferred,stage:initialStage,bought:[],crafted:[]};
+    if (match) replace(next);
+    else enterMatch(next);
+  }
+  function leaveMatch() {
+    show('');
+    setReturnResult('');
+    previous.current='';
+    requestAnimationFrame(()=>{
+      const root=host.current;
+      const start=root?.querySelector<HTMLButtonElement>('.match-banner');
+      (start?.offsetWidth ? start : savedButton.current ?? root?.querySelector('button'))?.focus({preventScroll:true});
+      window.scrollTo(0,0);
+    });
+  }
   function show(id:string, target?:GuideFocus, recommendation?:PivotDraft) {
     setPriorGuide(undefined);
     setDetailDraft(undefined);
-    const pick = recommendation ? 'recommend' : document.activeElement?.getAttribute('data-pick');
+    const pick = document.activeElement?.getAttribute('data-pick');
+    if (recommendation) {
+      setReturnResult(id);
+      props.onRecommendationOpen?.('추천');
+    }
     if(id==='starter' && pick !== 'resume') stage.current=2;
-    if (id) setDraft(recommendation);
     if (id) origin.current = pick ? '[data-pick="'+pick+'"]' : '[data-guide="'+id+'"]';
     previous.current = choice;
     prepare(id, id === 'starter' ? stage.current : 2);
     if (id) setRecent(id);
     setChoice(id);
     selectFocus(target);
-    remember(id);
+    if (id) remember(id);
   }
   function compare(id:string,target?:GuideFocus,conditions?:PivotDraft) {
     prepare(id,stage.current);
@@ -118,23 +183,67 @@ export function GuideLibrary(props: Props) {
   useEffect(()=>{
     function sync(event:StorageEvent) {
       if (event.key === savedKey || event.key === null) setSaved(loadSaved());
+      if (event.key === matchKey || event.key === null) {
+        const next = readMatch();
+        setMatch(next);
+        if (!next) setEnded(n=>n+1);
+        replace(undefined);
+      }
     }
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage',sync);
   },[]);
+  useEffect(()=>{
+    // The passive window can mount just before the main window finishes its selection.
+    // Take one late selection, but never redirect a player already using this window.
+    if (!auto || ready) return;
+    const stop=()=>{
+      window.removeEventListener('storage',resume);
+      window.removeEventListener('pointerdown',stop,true);
+      window.removeEventListener('keydown',stop,true);
+    };
+    function resume(event?:StorageEvent) {
+      if (event && event.key!==readyKey && event.key!==matchKey) return;
+      const target=prepared();
+      if (!target) return;
+      stop();
+      if (target.id==='match') setMatch(readMatch());
+      else setRecent(target.id);
+      if (target.level) stage.current=target.level;
+      setChoice(target.id);
+    }
+    window.addEventListener('storage',resume);
+    window.addEventListener('pointerdown',stop,true);
+    window.addEventListener('keydown',stop,true);
+    resume();
+    return stop;
+  },[auto,ready]);
   useEffect(() => {
     if (choice) {
       window.scrollTo(0,0);
-      host.current?.querySelector('button')?.focus({preventScroll:true});
-    } else if (previous.current) {
+      if (choice!=='match') host.current?.querySelector('button')?.focus({preventScroll:true});
+    } else if (previous.current && props.recommend && !returnResult) {
+      savedButton.current?.focus();
+    } else if (previous.current && !props.recommend) {
       const button = origin.current && host.current?.querySelector<HTMLElement>(origin.current);
       if (button) {
         button.focus({preventScroll:true});
         button.scrollIntoView({block:'center'});
       } else host.current?.querySelector<HTMLInputElement>('.search-input input')?.focus();
     }
-  }, [choice]);
+  }, [choice,props.recommend,returnResult]);
   const onBack = () => show('');
+  useImperativeHandle(props.closeDetail,()=>()=>{
+    if (choice) prepare('');
+    origin.current='';
+    previous.current='';
+    setChoice('');
+    setShowSaved(false);
+    replace(undefined);
+    setReturnResult('');
+    setPriorGuide(undefined);
+    setDetailDraft(undefined);
+  });
   const onPopout = props.onPopout && ((level: number) => { if (choice) remember(choice); props.onPopout!(level); });
   const terms = query.trim().toLowerCase().split(/\s+/);
   const filtered = guides.filter(g => {
@@ -143,7 +252,7 @@ export function GuideLibrary(props: Props) {
     if (condition === 'unlocked' && (!g.supported || g.gates.length)) return false;
     if (condition === 'repeated' && g.deck.sampleBoards < 2) return false;
     if (part && !itemExample(g,part,result)) return false;
-    return terms.every(word => g.terms.includes(word) || normalize(guideTitle(g)).includes(word));
+    return terms.every(word => matchesTerm(g.terms,word) || matchesTerm(guideTitle(g),word));
   });
   const hasCondition = Boolean(query.trim() || part || result || mode !== 'all' || condition !== 'all');
   const pages = Math.ceil(filtered.length / pageSize);
@@ -159,24 +268,63 @@ export function GuideLibrary(props: Props) {
     host.current?.querySelector<HTMLInputElement>('.search-input input')?.focus();
   }
 
+  const banner = <button className="match-banner" onClick={()=>enterMatch(match ?? firstMatch)}>
+    <Icon name="arrow" size={16}/>{match?'한 판 이어하기':'한 판으로 돌아가기'}
+  </button>;
   return <div className="guide-library" ref={host}>
     {warning && <p className="save-warning" role="alert">{warning}</p>}
-    {guide ? <FieldGuide key={guide.deck.id} guide={guide} initialFocus={focus}
+    {replacement && <Modal title="이번 판의 덱을 바꿀까요?" onClose={()=>replace(undefined)}>
+      <p>현재 구매·장비 체크와 직접 배치를 지우고 새 덱의 {starterStages[replacement.stage].label}부터 시작해요.</p>
+      <div className="button-row"><button className="button" onClick={()=>replace(undefined)}>취소</button>
+        <button className="button primary" onClick={()=>enterMatch(replacement)}>덱 바꾸기</button></div>
+    </Modal>}
+    {choice==='match' ? <MatchGuide key={`${match?.id ?? firstMatch.id}:${ended}`} match={match ?? firstMatch} onUpdate={updateMatch} onCodeCopied={props.onCodeCopied}
+      onPopout={props.onPopout && (()=>{enterMatch(match ?? firstMatch);props.onPopout!(2);})}
+      onBack={leaveMatch} onEnd={()=>{updateMatch();prepare('');window.scrollTo(0,0);}}/> :
+      guide ? <FieldGuide key={guide.deck.id} guide={guide} initialFocus={focus} onEdit={props.onEdit} recommend={props.recommend} onCodeCopied={props.onCodeCopied}
+      playing={match?.id===choice} onPlay={guide.steps.length>=6 ? target=>startMatch(choice,target) : undefined}
+      saved={saved.has(guide.deck.id)} onSave={props.recommend || onPopout ? ()=>save(guide.deck.id) : undefined}
       compare={compare} pivotDraft={detailDraft} priorGuide={priorGuide?.id ?? ''} onBack={onBack} onPopout={onPopout}/> :
-      choice === 'starter' ? <BeginnerGuide {...props} key={choice} onStage={level=>{stage.current=level;prepare('starter',level)}} compare={compare} pivotDraft={detailDraft} initialLevel={stage.current} onBack={onBack} onPopout={onPopout}/> :
-      <main className="beginner library-list">
-        <header className="first-heading">
-          <div><h1>이번 판 덱 고르기</h1><p>처음이라면 상점에서 바로 찾을 수 있는 나르와 올라프로 시작해 보세요.</p></div>
-          {onPopout && <div className="first-actions"><button className="button" onClick={() => onPopout(2)}><Icon name="external" size={16}/>작은 창으로 보기</button></div>}
+      choice === 'starter' ? <BeginnerGuide {...props} key={choice} onStage={level=>{stage.current=level;prepare('starter',level)}}
+        playing={match?.id==='starter'} onPlay={index=>startMatch('starter',undefined,index)}
+        compare={compare} pivotDraft={detailDraft} initialLevel={stage.current} onBack={onBack} onPopout={onPopout}/> :
+      props.recommend ? <main className="beginner recommendation-page">
+        {banner}
+        <header className="recommend-heading">
+          <h1>맞춤 추천</h1>
+          <p>챔피언이나 아이템을 하나만 골라도 덱을 추천해요.</p>
+          <button className="button" ref={savedButton} aria-haspopup="dialog" onClick={()=>setShowSaved(true)}>
+            <Bookmark active={saved.size>0}/>즐겨찾기{saved.size>0 && <b>{saved.size}</b>}
+          </button>
         </header>
-        {auto && resumeTitle && <button className="resume-choice" data-pick="resume" onClick={()=>show(recent)}>
+        <GuidePivot current="" roster={[]} draft={props.conditions} onConditions={props.onConditions} compare={show} returnResult={returnResult}/>
+        <p className="recommend-source">한국 랭크 · {collected} 수집 · 경기 전 연습용</p>
+        {showSaved && <Modal title="즐겨찾기" className="saved-guides" onClose={()=>setShowSaved(false)}>
+          {!saved.size && <p>공략에서 즐겨찾기를 누르면 이 기기에 저장돼요.</p>}
+          {[...saved].reverse().map(id=>{
+            const row = guides.find(g=>g.deck.id===id)!;
+            return <button key={id} onClick={()=>{
+              setShowSaved(false);
+              setReturnResult('');
+              props.onRecommendationOpen?.('즐겨찾기');
+              show(id);
+            }}>
+              <strong>{guideTitle(row)} · {row.steps.length}명</strong>
+              <span>{row.steps.map(u=><Portrait key={u.instanceId} entry={champions.get(u.characterId)}/>)}</span>
+              <span className="sr-only">{row.steps.map(u=>name(u.characterId)).join(', ')}</span>
+              <Icon name="arrow" size={16}/>
+            </button>;
+          })}
+        </Modal>}
+      </main> : <main className="beginner library-list">
+        {(match || (!hasCondition && (props.onPopout || auto))) && banner}
+        <header className="first-heading">
+          <div><h1>{onPopout?'메타 덱':'이번 판 덱 고르기'}</h1><p>한국 랭크 · {guides.length}개 조합 · {collected} 수집</p></div>
+          {onPopout && <div className="first-actions"><button aria-label="작은 창으로 보기" className="button" onClick={() => onPopout(2)}><Icon name="external" size={16}/><span>작은 창<span className="popout-suffix">으로 보기</span></span></button></div>}
+        </header>
+        {(auto || onPopout) && resumeTitle && <button className="resume-choice" data-pick="resume" onClick={()=>show(recent)}>
           지난 덱 이어 보기 <strong>{resumeTitle}</strong><Icon name="arrow" size={16}/></button>}
         <GuideShortcuts show={show}/>
-        <div className="browse-caption">
-          <h2>덱 찾아보기</h2><span>한국 랭크 · {guides.length}개 조합 · {collected} 수집</span>
-          {onPopout && <GuidePivot current="" roster={[]} draft={draft} compare={show}/>}
-          {props.onPractice && <button onClick={props.onPractice}><Icon name="board" size={16}/>내 기물로 덱 연습<Icon name="arrow" size={14}/></button>}
-        </div>
         <div className="library-filters">
           <div className="library-tabs" role="group" aria-label="덱 분류">
             {tabs.map(([key,label]) =>
@@ -217,7 +365,6 @@ export function GuideLibrary(props: Props) {
                 onClick={() => pageTo(n)}>{n+1}</button></span>)}
             <button className="button" disabled={current+1 === pages} onClick={() => pageTo(current+1)}>다음</button>
           </div>}
-        {onPopout && <p className="library-source">한국 랭크 · {guides.length}개 조합 · {collected} 수집</p>}
       </main>}
   </div>;
 }

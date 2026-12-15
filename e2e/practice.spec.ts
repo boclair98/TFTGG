@@ -12,11 +12,13 @@ test('초보자 덱 연습에서 기물 중복, 조회 복구와 작성 중인 �
   if (!owned) throw new Error('관측 기물과 카탈로그가 달라요.');
 
   await page.goto('/');
+  await page.locator('.extra-navigation summary').click();
   await page.getByRole('button', { name: '덱 탐색', exact: true }).click();
   await page.locator('.composition-row').first().waitFor();
   await page.getByRole('button', { name: '팀 빌더', exact: true }).click();
   const draftName = '아직 저장하지 않은 연습 덱';
   await page.getByRole('textbox', { name: '덱 이름', exact: true }).fill(draftName);
+  await page.locator('.extra-navigation summary').click();
   await page.getByRole('button', { name: '덱 탐색', exact: true }).click();
   await page.getByRole('button', { name: '내 기물로 덱 연습', exact: true }).click();
   await expect(page.getByRole('heading', { name: '기물이나 아이템을 골라 보세요', exact: true })).toBeVisible();
@@ -45,6 +47,7 @@ test('초보자 덱 연습에서 기물 중복, 조회 복구와 작성 중인 �
   await page.getByRole('button', { name: '팀 빌더', exact: true }).click();
   await expect(page.getByRole('textbox', { name: '덱 이름', exact: true })).toHaveValue(draftName);
 
+  await page.locator('.extra-navigation summary').click();
   await page.getByRole('button', { name: '덱 탐색', exact: true }).click();
   await page.getByRole('button', { name: '내 기물로 덱 연습', exact: true }).click();
   await expect(page.getByRole('region', { name: '내 기물', exact: true })).toContainText('×2');
@@ -62,6 +65,7 @@ test('세트 19 예시에서 바로 비교하고 정확한 재료로 아이템�
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
+  await page.locator('.extra-navigation summary').click();
   await page.getByRole('button', { name: '내 기물로 덱 연습', exact: true }).click();
   await page.getByRole('button', { name: '예시로 시작', exact: true }).click();
   const input = page.getByRole('region', { name: '남는 아이템', exact: true });

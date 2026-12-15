@@ -14,14 +14,17 @@ export function teamCode(ids:string[]) {
   return '02' + slots.join('').padEnd(30,'0') + 'TFTSet19';
 }
 
-export function TeamCode({deck,start}:{deck:{unitIds:string[]};start?:()=>void}) {
+export function TeamCode({deck,start,onCopied}:{deck:{unitIds:string[]};start?:()=>void;onCopied?:()=>void}) {
   const code = teamCode(deck.unitIds);
   const [message, setMessage] = useState('');
   if (!code) return null;
   return <>
-    <button className={start ? 'button primary' : 'button'} onClick={()=>{
+    <button className="button primary" onClick={()=>{
       void copyText(code)
-        .then(()=>setMessage('팀 코드를 복사했어요. 게임 내 팀 구성에 붙여넣으세요.'))
+        .then(()=>{
+          setMessage('팀 코드를 복사했어요. 게임 내 팀 구성에 붙여넣으세요.');
+          onCopied?.();
+        })
         .catch(()=>setMessage('복사하지 못했어요. 직접 선택해 복사해 주세요.'));
       start?.();
     }}>

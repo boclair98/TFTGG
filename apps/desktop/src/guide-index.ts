@@ -11,6 +11,15 @@ export const name = (id:string) => id==='DA_AkaliKDA19' ? '아칼리 (K/DA)' :
   id==='DA_Akali_TrueDamage19' ? '아칼리 (True Damage)' : champions.get(id)!.name;
 export const partIds = PRACTICE_COMPONENT_IDS.filter(id => items.has(id));
 export const normalize = (s:string) => s.toLowerCase().replace(/\s/g, '');
+const initials = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+export function matchesTerm(text:string, term:string) {
+  const value = normalize(text);
+  if (value.includes(term)) return true;
+  if (!/^[ㄱ-ㅎ]+$/.test(term)) return false;
+  return value.replace(/[가-힣]/g, syllable =>
+    initials[Math.floor((syllable.charCodeAt(0) - 0xac00) / 588)]
+  ).includes(term);
+}
 
 export function orderedGear(deck:Guide) {
   // Present finished items before loose components. Preserve sample order within each group.
@@ -99,12 +108,13 @@ export function searchFocus(guide:GuideInfo, query:string, part:string, result:s
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length && !part) return;
   const exact = (text:string)=>normalize(text) === normalize(query) || words.includes(normalize(text));
-  const champion = guide.deck.unitIds.find(id=>exact(name(id)));
+  const champion = guide.deck.unitIds.find(id=>exact(name(id))) ??
+    guide.deck.unitIds.find(id=>words.some(word=>matchesTerm(name(id),word)));
   const candidates = guide.gear.filter(e=> (!part || recipes.get(e.item)?.includes(part)) && (!result || e.item === result));
-  const itemWords = words.filter(word=>!guide.deck.unitIds.some(id=>normalize(name(id)).includes(word)));
+  const itemWords = words.filter(word=>!guide.deck.unitIds.some(id=>matchesTerm(name(id),word)));
   const matching = candidates.filter(e=>{
     const label = items.get(e.item)!.name;
-    return exact(label) || (itemWords.length && itemWords.every(word=>normalize(label).includes(word)));
+    return exact(label) || (itemWords.length && itemWords.every(word=>matchesTerm(label,word)));
   });
   const match = matching.find(e=>e.champion === champion) ?? matching[0];
   if (match) return match;
@@ -114,22 +124,24 @@ export function searchFocus(guide:GuideInfo, query:string, part:string, result:s
     if (!part) return {champion};
   }
   if (part) return candidates[0];
-  const partial = guide.deck.unitIds.find(id=>normalize(name(id)).includes(normalize(query)));
-  if (partial) return candidates.find(e=>e.champion === partial) ?? {champion:partial};
 }
 
 // Each copy can fill one slot only, even in lineups with repeated champions.
+export function lineupChange(current:Guide, next:Guide) {
+  const out = [...current.unitIds];
+  const add:string[] = [];
+  for (const id of next.unitIds) {
+    const slot = out.indexOf(id);
+    if (slot === -1) add.push(id);
+    else out.splice(slot,1);
+  }
+  return {out, add, swap:out.length===1 && add.length===1, common:current.unitIds.length-out.length};
+}
+
 export function similarGuides(current:Guide) {
-  return guides.filter(g=>g.deck.id !== current.id).map(guide=>{
-    const out = [...current.unitIds];
-    const add:string[] = [];
-    for (const id of guide.deck.unitIds) {
-      const slot = out.indexOf(id);
-      if (slot === -1) add.push(id);
-      else out.splice(slot,1);
-    }
-    return {guide, out, add, common:current.unitIds.length-out.length};
-  }).filter(g=>g.common >= 4 && g.add.length + g.out.length > 0 && Math.max(g.add.length,g.out.length) <= 3)
-    .sort((a,b)=>b.common-a.common || a.add.length-b.add.length || b.guide.deck.sampleBoards-a.guide.deck.sampleBoards)
+  return guides.filter(g=>g.deck.id !== current.id)
+    .map(guide=>({guide,...lineupChange(current,guide.deck)}))
+    .filter(g=>g.common >= 4 && g.add.length + g.out.length > 0 && Math.max(g.add.length,g.out.length) <= 3)
+    .sort((a,b)=>Number(b.swap)-Number(a.swap) || b.common-a.common || a.add.length-b.add.length || b.guide.deck.sampleBoards-a.guide.deck.sampleBoards)
     .slice(0,2);
 }

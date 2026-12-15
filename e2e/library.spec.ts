@@ -7,6 +7,7 @@ test('공략 목록 전체, 별도 창, 검색·빈 결과와 마지막 덱 기�
   page.on('request', request => { if (request.url().includes('/api/')) requests.push(request.url()); });
   await page.goto('/');
   const rows = page.locator('.guide-result');
+  await page.getByRole('button',{name:'메타 덱',exact:true}).click();
   await expect(rows.first()).toBeVisible();
   const seen = new Set<string>();
   for (let i = 0; i < library.decks.length; i++) {
@@ -31,6 +32,9 @@ test('공략 목록 전체, 별도 창, 검색·빈 결과와 마지막 덱 기�
   await expect(popup.locator('.library-detail h1')).toHaveText(heading);
   await popup.close();
   await page.reload();
+  await page.getByRole('button',{name:'메타 덱',exact:true}).click();
+  await expect(rows.first()).toBeVisible();
+  await page.getByRole('button',{name:/지난 덱 이어 보기/}).click();
   await expect(page.locator('.library-detail h1')).toHaveText(heading);
   await page.getByText('전체 덱', {exact:true}).click();
   await expect(rows.first()).toBeVisible();
@@ -39,6 +43,7 @@ test('공략 목록 전체, 별도 창, 검색·빈 결과와 마지막 덱 기�
 
 test('기물 없이 아이템만으로도 모든 관측 조합을 비교한다', async ({page}) => {
   await page.goto('/');
+  await page.getByText('더보기',{exact:true}).click();
   await page.getByText('내 기물로 덱 연습').click();
   await page.getByText('재료·아이템 추가').click();
   await page.getByRole('searchbox', { name:'연습 아이템 검색' }).fill('구인수의 격노검');
@@ -52,6 +57,7 @@ test('기물 없이 아이템만으로도 모든 관측 조합을 비교한다',
 test('기물만으로 먼저 여섯 개를 추리면 놓쳤던 장비 일치와 앞뒤 배치', async ({ page }) => {
   // In the bundled KR sample only roster #8 of 27 Ahri rosters has this emblem.
   await page.goto('/');
+  await page.getByText('더보기',{exact:true}).click();
   await page.getByText('내 기물로 덱 연습').click();
   await page.getByRole('searchbox', {name: '연습 기물 검색'}).fill('아리');
   await page.getByRole('button', {name:'아리 4코스트 추가', exact:true}).first().click();

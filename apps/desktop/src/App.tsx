@@ -3,6 +3,7 @@ import { api, ApiError, copyText, errorMessage, getApiBaseUrl, setApiBaseUrl } f
 import { compositionDeck, duplicateDeckUnit, fillEmptyCells, mirrorDeck, moveDeckUnit, deckInput, deckSignature, displayDate, emptyDeck, exportDeckJson, MAX_UNITS, newUnit, parseDeckJson, validateDeck, validateDraftDeck } from './model';
 import type { AppInfo, Catalog, Composition, Deck, DeckInput, DeckUnit } from './types';
 import { Board } from './components/Board';
+import { Brand } from './components/Brand';
 import { Icon } from './components/Icon';
 import { Modal } from './components/Modal';
 import { Portrait } from './components/Portrait';
@@ -14,12 +15,19 @@ import { GamePreparation, PlannerCodeInGuide } from './components/GamePreparatio
 import { PracticeView } from './components/PracticeView';
 import { starterSet } from './components/BeginnerGuide';
 import { GuideLibrary } from './components/GuideLibrary';
+import type { PivotDraft } from './components/GuidePivot';
+import library from './guide-library.json';
 import { useDraftPersistence } from './useDraftPersistence';
 
 import { ReviewView } from './components/ReviewView';
 type View = 'review' | 'beginner' | 'builder' | 'decks' | 'observed' | 'catalog' | 'settings' | 'practice';
 type Dialog = { type: 'import' | 'export' | 'share-input' } | { type: 'share-result'; code: string }
   | { type: 'confirm'; title: string; description: string; action: () => void; destructive?: boolean } | null;
+
+const bundledCatalog:Catalog = {
+  ...library.catalog, source:'bundle', fetchedAt:library.asOf, traits:[], augments:[],
+  capabilities:{synergyRules:false,gamePlannerCodes:false},
+};
 
 async function fetchCatalog(releaseId?: string) {
   const value = await api<Catalog>('GET', releaseId ? `/api/v1/catalog/${encodeURIComponent(releaseId)}` : '/api/v1/catalog');
@@ -43,8 +51,6 @@ function useDraftHistory() {
   function redo() { const next = future.current.pop(); if (!next) return; past.current.push(current.current); current.current = next; setValue(next); setVersion(v => v + 1); }
   return { value, current, update, replace, undo, redo, canUndo: past.current.length > 0, canRedo: future.current.length > 0, version };
 }
-
-function Brand() { return <span className="brand"><svg viewBox="0 0 32 34" width="28" height="30" aria-hidden="true"><path d="m16 2 13 7.5v15L16 32 3 24.5v-15Z" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M9 11h14v3h-5.5v10h-3V14H9Z" fill="currentColor" /></svg><span>TFT<span className="brand-accent">GG</span></span></span>; }
 
 function SettingsView({ onChange, notify, disabled, onClearDraft, draftAvailable }: { onChange: () => void; notify: (message: string) => void; disabled: boolean; onClearDraft: () => void; draftAvailable: boolean }) {
   const [url, setUrl] = useState(''); const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
@@ -160,6 +166,10 @@ function Workspace() {
   const history = useDraftHistory(); const draft = history.value;
   const [view, setView] = useState<View>(() => new URLSearchParams(location.search).get('review') === '1' ? 'review' : 'beginner'); const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [currentCatalog, setCurrentCatalog] = useState<Catalog | null>(null);
+  const [recommend,setRecommend] = useState(false);
+  const [startFocused,setStartFocused] = useState(true);
+  const [conditions,setConditions] = useState<PivotDraft>();
+  const closeDetail = useRef<(() => void) | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState(''); const [connectionVersion, setConnectionVersion] = useState(0);
   const [pendingChampionId, setPendingChampionId] = useState<string | null>(null); const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -194,7 +204,17 @@ function Workspace() {
         const next = { ...history.current.current, releaseId: value.releaseId };
         history.replace(next); setBaseline(deckSignature(emptyDeck(value.releaseId)));
       }
-    }).catch(error => { if (active) { setCatalog(null); setCatalogError(errorMessage(error)); } })
+    }).catch(error => {
+      if (!active) return;
+      const draft=history.current.current;
+      const compatible=!draft.releaseId || draft.releaseId===bundledCatalog.releaseId;
+      setCatalog(compatible ? bundledCatalog : null);
+      if (!draft.releaseId) {
+        history.replace({...draft,releaseId:bundledCatalog.releaseId});
+        setBaseline(deckSignature(emptyDeck(bundledCatalog.releaseId)));
+      }
+      setCatalogError(errorMessage(error));
+    })
       .finally(() => { if (active) setCatalogLoading(false); });
     return () => { active = false; };
   }, [connectionVersion, needsCatalog]);
@@ -276,9 +296,9 @@ function Workspace() {
   function createNew() {
     if (saving || opening) return;
     const requestId = ++openingRequest.current; setOpening(true);
-    void fetchCatalog().then(value => {
+    void (catalog===bundledCatalog ? Promise.resolve(bundledCatalog) : fetchCatalog()).then(value => {
       if (requestId !== openingRequest.current) return;
-      setCurrentCatalog(value);
+      if (value!==bundledCatalog) setCurrentCatalog(value);
       confirmReplace(() => {
         if (requestId !== openingRequest.current) return;
         const next = emptyDeck(value.releaseId); setCatalog(value); history.replace(next); persistence.adoptOrigin(); setSaved(null); setReadonly(false);
@@ -316,6 +336,11 @@ function Workspace() {
   }
   async function save(asNew = false) {
     if (!catalog || readonly || saving || opening) return;
+    if (catalog===bundledCatalog) {
+      if (!draft.name.trim()) return notify('저장할 덱 이름을 입력해 주세요.');
+      showDialog({type:'export'});
+      return;
+    }
     setSaving(true);
     const snapshot = deckInput(history.current.current);
     try {
@@ -423,8 +448,16 @@ function Workspace() {
     <header className="app-header">
       <Brand />
       <nav className="main-navigation" aria-label="주 메뉴">
-        {([{ id: 'beginner', icon: 'note', label: '덱 공략' }, { id: 'observed', icon: 'search', label: '덱 탐색' }, { id: 'builder', icon: 'board', label: '팀 빌더' }, { id: 'decks', icon: 'folder', label: '내 덱' }] as const).map(item => (
-          <button key={item.id} className="nav-button" aria-current={view === item.id ? 'page' : undefined} onClick={() => { setQuickSearchOpen(false); setView(item.id); }}>
+        {([{ id: 'beginner', icon: 'note', label: '메타 덱' }, { id: 'recommend', icon: 'search', label: '맞춤 추천' }, { id: 'builder', icon: 'board', label: '팀 빌더' }] as const).map(item => (
+          <button key={item.id} className="nav-button" aria-current={(view==='beginner' && recommend ? 'recommend' : view) === item.id ? 'page' : undefined} onClick={() => {
+            setQuickSearchOpen(false);
+            if (item.id==='builder') return setView('builder');
+            closeDetail.current?.();
+            setStartFocused(false);
+            setRecommend(item.id==='recommend');
+            setView('beginner');
+            window.scrollTo(0,0);
+          }}>
             <Icon name={item.icon} size={17} />{item.label}
           </button>
         ))}
@@ -436,11 +469,11 @@ function Workspace() {
             event.currentTarget.querySelector('summary')?.focus();
           }
         }}>
-          <summary className="nav-button" aria-current={view==='review'||view==='catalog' ? 'page':undefined}>
+          <summary className="nav-button" aria-current={['review','catalog','observed','decks','practice'].includes(view) ? 'page':undefined}>
             더보기<Icon name="chevron" size={15}/>
           </summary>
           <div>
-            {([{id:'review',icon:'undo',label:'복기'},{id:'catalog',icon:'book',label:'도감'}] as const).map(item=>
+            {([{id:'decks',icon:'folder',label:'내 덱'},{id:'observed',icon:'search',label:'덱 탐색'},{id:'practice',icon:'board',label:'내 기물로 덱 연습'},{id:'review',icon:'undo',label:'복기'},{id:'catalog',icon:'book',label:'도감'}] as const).map(item=>
               <button key={item.id} aria-current={view===item.id?'page':undefined} onClick={event=>{
                 const menu=event.currentTarget.closest('details')!;
                 menu.open=false;
@@ -464,14 +497,20 @@ function Workspace() {
     <div className="workspace">
       {(persistence.recovery || persistence.error || persistence.scopeMismatch) && <div className="draft-recovery-bar"><div><b>{persistence.error ? '초안을 안전하게 확인하지 못했어요' : persistence.scopeMismatch ? '다른 서버에서 작성한 입력을 유지하고 있어요' : '복구할 기기 초안이 있어요'}</b><p>{persistence.error || (persistence.scopeMismatch ? '현재 입력은 자동으로 다른 서버 주소에 보관하지 않습니다. 새 덱으로 시작하거나 직접 서버에 저장할 수 있어요.' : `${displayDate(persistence.recovery?.savedAt)} · 서버 저장에 성공하거나 직접 버릴 때까지 이 기기에 보관합니다.`)}</p></div><div className="button-row">{persistence.recovery && <button className="button" disabled={opening || saving} onClick={() => void restoreDraft()}>초안 복구</button>}<button className="button ghost" disabled={!persistence.origin || opening || saving} onClick={discardDraft}>초안 버리기</button></div></div>}
       {view === 'review' && <ReviewView />}
-      {view === 'beginner' && <GuideLibrary onPractice={() => setView('practice')} onPopout={openStarterGuide} />}
+      {view === 'beginner' && <GuideLibrary onPopout={openStarterGuide} recommend={recommend} startFocused={startFocused}
+        closeDetail={closeDetail} conditions={conditions} onConditions={setConditions}
+        onEdit={deck=>void load(deck,null,false,currentCatalog?.releaseId===deck.releaseId ? currentCatalog : bundledCatalog)
+          .catch(error=>notify(errorMessage(error)))}/>}
       {view === 'builder' && <main className="builder-page">
         <div className="builder-heading"><div className="deck-title-block"><label className="sr-only" htmlFor="deck-name">덱 이름</label><input id="deck-name" className="deck-name" placeholder="새로운 덱" maxLength={120} value={draft.name} readOnly={readonly} onChange={event => history.update({ ...draft, name: event.target.value })} /><div className="deck-status"><span className={`status-pill ${readonly ? 'neutral' : dirty ? 'caution' : saved ? 'success' : 'neutral'}`}>{readonly ? '공유 덱 · 읽기 전용' : saving ? '저장 중…' : dirty ? '저장하지 않은 변경' : saved ? '서버에 저장됨' : '새 덱'}</span>{saved && <span className="muted small">수정 {displayDate(saved.updatedAt)}</span>}</div></div>
 <div className={`builder-tools ${toolsOpen ? 'open' : ''}`}><button className="button mobile-tools-toggle" aria-expanded={toolsOpen} aria-controls="builder-command-bar" onClick={() => setToolsOpen(value => !value)}><Icon name="undo" size={17} />덱 도구<Icon name="chevron" size={15} /></button><div id="builder-command-bar" className="builder-toolbar"><div className="toolbar-group"><button className="icon-button" title="실행 취소 (Ctrl+Z)" aria-label="실행 취소" disabled={!history.canUndo || readonly} onClick={() => { history.undo(); resetSelection(); }}><Icon name="undo" /></button><button className="icon-button" title="다시 실행 (Ctrl+Shift+Z)" aria-label="다시 실행" disabled={!history.canRedo || readonly} onClick={() => { history.redo(); resetSelection(); }}><Icon name="redo" /></button><span className="toolbar-divider" /><button className="button ghost compact" disabled={saving || opening} onClick={createNew}><Icon name="plus" size={16} />새 덱</button></div><div className="toolbar-group"><button className="button ghost compact" disabled={saving || opening} onClick={() => showDialog({ type: 'import' })}><Icon name="upload" size={16} />가져오기</button><button className="button ghost compact" disabled={!draft.releaseId || !draft.name.trim()} onClick={() => showDialog({ type: 'export' })}><Icon name="download" size={16} />내보내기</button><button className="button ghost compact" disabled={!saved || dirty || dialogBusy || readonly || saving} onClick={() => showDialog({ type: 'confirm', title: '이 덱을 공유할까요?', description: '메모를 포함한 현재 저장본을 읽기 전용으로 공개합니다. 공유 코드를 가진 사람은 누구나 볼 수 있어요. 원본 수정은 공유본을 바꾸지 않으며, 공유 종료 또는 원본 삭제 전까지 유지됩니다.', action: () => void share() })}><Icon name="share" size={16} />공유</button></div></div></div>          <div className="primary-actions">{readonly ? <button className="button primary" onClick={() => { const snapshot = deckInput(draft); setReadonly(false); setSaved(null); setBaseline(deckSignature(emptyDeck(snapshot.releaseId))); notify('내 덱으로 복사했어요. 편집 후 저장해 주세요.'); }}>복사해 편집<Icon name="copy" /></button> : <button className="button primary" disabled={!catalog || saving} onClick={() => void save()}><Icon name="check" />{saving ? '저장 중…' : '덱 저장'}</button>}<button className="button" disabled={!draft.units.length || !draft.name.trim()} onClick={() => void openGuide()}><Icon name="external" />공략 창 열기</button><GamePreparation deck={draft} /></div></div>
 
         {opening && <p className="loading-line" role="status">덱 버전에 맞는 카탈로그를 확인하는 중… 현재 입력은 유지됩니다.</p>}
         {conflict && <div className="conflict-box" role="alert"><div><b>서버에 더 새로운 버전이 있어요.</b><p>작성 내용은 유지했습니다. 다른 덱으로 저장하거나 서버 내용을 불러오세요.</p></div><div><button className="button" disabled={saving} onClick={() => void save(true)}>새 덱으로 저장</button><button className="button ghost" disabled={saving || !saved} onClick={() => { if (saved) void openStored(saved); }}>서버 버전 확인</button></div></div>}
-        {catalogError && <div className="error-box" role="alert"><h2>카탈로그를 불러오지 못했어요</h2><p>{catalogError}</p><div className="button-row"><button className="button" onClick={() => setConnectionVersion(value => value + 1)}><Icon name="refresh" />다시 연결</button><button className="button ghost" onClick={() => setView('settings')}>서버 설정</button></div></div>}
+        {catalog===bundledCatalog && !catalogLoading ? <div className="inline-note caution" role="status">
+          기본 자료로 편집 중이에요. 서버 저장 대신 JSON으로 내보낼 수 있어요.
+          <button className="button compact" onClick={()=>setConnectionVersion(value=>value+1)}>다시 연결</button>
+        </div> : catalogError && <div className="error-box" role="alert"><h2>카탈로그를 불러오지 못했어요</h2><p>{catalogError}</p><div className="button-row"><button className="button" onClick={() => setConnectionVersion(value => value + 1)}><Icon name="refresh" />다시 연결</button><button className="button ghost" onClick={() => setView('settings')}>서버 설정</button></div></div>}
         {catalogLoading && <div className="catalog-loading" role="status"><span className="spinner" /><p>기물과 장비 카탈로그를 불러오는 중…</p></div>}
         {catalog && !catalogLoading && <>
           {currentCatalog && catalog.releaseId !== currentCatalog.releaseId && <p className="inline-note caution"><Icon name="info" />이전 버전의 기물·장비 카탈로그로 편집 중이에요. 새 덱은 현재 버전으로 시작합니다. 원래 구성은 그대로 보존해요.</p>}
@@ -529,9 +568,10 @@ function Workspace() {
       </main>}
       {view === 'decks' && <MyDecks catalog={catalog} onOpen={deck => void openStored(deck)} onNew={createNew} onNotice={notify} refreshKey={listRefresh + connectionVersion} />}
       {view === 'observed' && <ObservedCompositions key={`${connectionVersion}:${submittedSearch}`} initialSearch={submittedSearch} catalog={currentCatalog} onUse={useComposition} onNew={createNew} onPractice={() => setView('practice')} />}
-      <PracticeView key={`practice:${connectionVersion}:${currentCatalog?.releaseId ?? ''}`} active={view === 'practice'} catalog={currentCatalog} catalogError={catalogError} loading={catalogLoading}
+      <PracticeView key={`practice:${connectionVersion}:${currentCatalog?.releaseId ?? ''}`} active={view === 'practice'}
+        catalog={currentCatalog ?? (catalog===bundledCatalog ? catalog : null)} catalogError={catalogError} loading={catalogLoading}
         draft={draft} onRetry={() => setConnectionVersion(value => value + 1)}
-        onUse={next => load(next, null, false, currentCatalog ?? undefined)} />
+        onUse={next => load(next, null, false, currentCatalog ?? bundledCatalog)} />
       {view === 'catalog' && <CatalogView catalog={currentCatalog} loading={catalogLoading} error={catalogError} onRetry={() => setConnectionVersion(value => value + 1)} />}
       {view === 'settings' && <SettingsView disabled={saving || dialogBusy || opening} notify={notify} onClearDraft={discardDraft} draftAvailable={Boolean(persistence.origin)} onChange={() => { openingRequest.current++; setSaved(null); setCurrentCatalog(null); setCatalog(null); setBaseline(deckSignature(emptyDeck(draft.releaseId))); setConnectionVersion(value => value + 1); setListRefresh(value => value + 1); }} />}
     </div>
