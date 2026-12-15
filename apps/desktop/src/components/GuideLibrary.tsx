@@ -5,6 +5,7 @@ import { RecipePicker } from './RecipePicker';
 import { FieldGuide, targetKey } from './FieldGuide';
 import { BeginnerGuide } from './BeginnerGuide';
 import { GuideCard, GuideShortcuts } from './GuideCards';
+import { GuidePivot, type PivotDraft } from './GuidePivot';
 import { Icon } from './Icon';
 import './guide-library.css';
 import './field-guide.css';
@@ -58,6 +59,7 @@ export function GuideLibrary(props: Props) {
   const [result, setResult] = useState('');
   const [priorGuide, setPriorGuide] = useState('');
   const [focus, selectFocus] = useState<GuideFocus>();
+  const [draft,setDraft] = useState<PivotDraft>();
   const [page, setPage] = useState(0);
   const [saved, setSaved] = useState(loadSaved);
   const [warning, warn] = useState('');
@@ -79,10 +81,11 @@ export function GuideLibrary(props: Props) {
       if (auto && id) localStorage.setItem(targetKey,id);
     } catch { warn('이 창에서만 선택할 수 있어요. 다음 실행에는 선택이 저장되지 않아요.'); }
   }
-  function show(id:string, target?:GuideFocus) {
+  function show(id:string, target?:GuideFocus, recommendation?:PivotDraft) {
     setPriorGuide('');
     if(id==='starter') stage.current=2;
-    const pick = document.activeElement?.getAttribute('data-pick');
+    if (id) setDraft(recommendation);
+    const pick = recommendation ? 'recommend' : document.activeElement?.getAttribute('data-pick');
     if (id) origin.current = pick ? '[data-pick="'+pick+'"]' : '[data-guide="'+id+'"]';
     previous.current = choice;
     prepare(id);
@@ -125,7 +128,7 @@ export function GuideLibrary(props: Props) {
       if (button) {
         button.focus({preventScroll:true});
         button.scrollIntoView({block:'center'});
-      } else host.current?.querySelector('input')?.focus();
+      } else host.current?.querySelector<HTMLInputElement>('.search-input input')?.focus();
     }
   }, [choice]);
   const onBack = () => show('');
@@ -150,7 +153,7 @@ export function GuideLibrary(props: Props) {
   }
   function clear() {
     setQuery(''); setMode('all'); setPart(''); setResult(''); setCondition('all'); setPage(0);
-    host.current?.querySelector('input')?.focus();
+    host.current?.querySelector<HTMLInputElement>('.search-input input')?.focus();
   }
 
   return <div className="guide-library" ref={host}>
@@ -168,6 +171,7 @@ export function GuideLibrary(props: Props) {
         <GuideShortcuts show={show}/>
         <div className="browse-caption">
           <h2>덱 찾아보기</h2><span>한국 랭크 · {guides.length}개 조합 · {collected} 수집</span>
+          {onPopout && <GuidePivot current="" roster={[]} draft={draft} compare={show}/>}
           {props.onPractice && <button onClick={props.onPractice}><Icon name="board" size={16}/>내 기물로 덱 연습<Icon name="arrow" size={14}/></button>}
         </div>
         <div className="library-filters">
@@ -210,6 +214,7 @@ export function GuideLibrary(props: Props) {
                 onClick={() => pageTo(n)}>{n+1}</button></span>)}
             <button className="button" disabled={current+1 === pages} onClick={() => pageTo(current+1)}>다음</button>
           </div>}
+        {onPopout && <p className="library-source">한국 랭크 · {guides.length}개 조합 · {collected} 수집</p>}
       </main>}
   </div>;
 }

@@ -2,6 +2,34 @@ import { expect, test } from '@playwright/test';
 
 const auto='/?guide=1&starter=1&auto=1';
 
+test('첫 화면에서 장비와 챔피언으로 추천받고 단계별 배치를 본 뒤 조건을 복원한다',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/');
+  const pivot=page.locator('.browse-caption .pivot');
+  await pivot.locator('summary').click();
+  await pivot.getByLabel('완성 아이템 추가').fill('구인수');
+  await pivot.locator('.pivot-members button').filter({hasText:'구인수의 격노검 +'}).click();
+  const top=pivot.locator('.pivot-results button').first();
+  await expect(top).toContainText('장비 1/1개');
+  await pivot.getByLabel('다른 기물 추가').fill('카이사');
+  await pivot.locator('.pivot-members button').filter({hasText:'카이사 +'}).click();
+  await expect(top).toContainText('유지 · 카이사');
+  await expect(top).toContainText('구인수의 격노검 → 카이사');
+  await top.click();
+  await expect(page.locator('.guide-gear').first()).toContainText('구인수의 격노검');
+  const stages=page.locator('.stage-plan button');
+  for(const [i,size] of [4,6].entries()){
+    await stages.nth(i).click();
+    await expect(page.locator('.occupied')).toHaveCount(size);
+  }
+  await stages.last().click();
+  await expect(page.locator('.field-next')).toHaveCount(0);
+  await page.getByRole('button',{name:'전체 덱',exact:true}).click();
+  await expect(top).toContainText('유지 · 카이사');
+  await expect(top).toContainText('구인수의 격노검');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+});
+
 test('남길 기물과 조합 재료로 덱을 바꾼 후 게임 시작 시 착용자와 배치를 연다',async({page})=>{
   await page.goto('/');
   await page.locator('.opening-picks button').nth(1).press('Enter');

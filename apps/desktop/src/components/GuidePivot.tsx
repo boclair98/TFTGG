@@ -7,31 +7,43 @@ import { Icon } from './Icon';
 import './guide-pivot.css';
 
 // Each selected copy can be retained once. A recipe is a filter, not an assumed inventory.
-export function pivotOptions(current:string, keep:string[], part:string, result:string) {
+export function pivotOptions(current:string, keep:string[], part:string, result:string, owned:string[] = []) {
   const counts = new Map<string,number>();
   for (const id of keep) counts.set(id,(counts.get(id) ?? 0)+1);
-  if (!keep.length && !part) return [];
+  if (!keep.length && !part && !owned.length) return [];
   return guides.flatMap(guide=>{
     if (guide.deck.id===current) return [];
     const match=rosterMatches(guide.deck,counts);
     if (keep.length && !match.matchedIds.length) return [];
     const gear = guide.gear.filter(e=>part && recipes.get(e.item)?.includes(part) && (!result || e.item===result));
     if (part && !gear.length) return [];
-    const focus = gear.find(e=>match.matchedIds.includes(e.champion)) ?? gear[0];
+    const equipment = owned.flatMap(item=>{
+      const entries=guide.gear.filter(e=>e.item===item);
+      return entries.find(e=>match.matchedIds.includes(e.champion)) ?? entries[0] ?? [];
+    });
+    if (owned.length && !equipment.length) return [];
+    match.matchingItemIds=equipment.map(e=>e.item);
+    const retainedWearers=equipment.filter(e=>match.matchedIds.includes(e.champion)).length;
+    const focus = gear.find(e=>match.matchedIds.includes(e.champion)) ?? gear[0] ?? equipment[0];
     const out=[...keep];
     for (const id of match.matchedIds) out.splice(out.indexOf(id),1);
-    return [{...match,guide,focus,out}];
-  }).sort(compareCandidates).slice(0,3);
+    return [{...match,guide,focus,out,equipment,retainedWearers}];
+  }).sort((a,b)=>b.matchedIds.length-a.matchedIds.length || b.equipment.length-a.equipment.length ||
+    b.retainedWearers-a.retainedWearers || compareCandidates(a,b)).slice(0,3);
 }
 
-type Props = {current:string; roster:string[]; compare:(id:string,focus?:GuideFocus)=>void};
-export function GuidePivot({current,roster,compare}:Props) {
-  const [open,toggle]=useState(false);
+export type PivotDraft = {keep:string[]; part:string; result:string; owned:string[]};
+type Props = {current:string; roster:string[]; compare:(id:string,focus?:GuideFocus,draft?:PivotDraft)=>void;
+  draft?:PivotDraft};
+export function GuidePivot({current,roster,compare,draft}:Props) {
+  const [open,toggle]=useState(!!draft);
   const [access,setAccess]=useState<'checking'|'ready'|'blocked'>('checking');
-  const [keep,select]=useState<string[]>([]);
-  const [part,setPart]=useState('');
-  const [result,setResult]=useState('');
+  const [keep,select]=useState<string[]>(draft?.keep ?? []);
+  const [part,setPart]=useState(draft?.part ?? '');
+  const [result,setResult]=useState(draft?.result ?? '');
   const [query,search]=useState('');
+  const [owned,setOwned]=useState<string[]>(draft?.owned ?? []);
+  const [itemQuery,searchItem]=useState('');
   const panel=useRef<HTMLDetailsElement>(null);
 
   useEffect(()=>{
@@ -51,14 +63,17 @@ export function GuidePivot({current,roster,compare}:Props) {
   },[open]);
 
   const ready=open && access==='ready';
-  const options=ready ? pivotOptions(current,keep,part,result) : [];
+  const options=ready ? pivotOptions(current,keep,part,result,owned) : [];
+  const foundItems=normalize(itemQuery) ? [...items.values()].filter(item=>
+    !item.id.startsWith('DA_Component_') && !owned.includes(item.id) && normalize(item.name).includes(normalize(itemQuery))
+    && guides.some(g=>g.gear.some(e=>e.item===item.id))).slice(0,8) : [];
   const other=normalize(query) ? [...champions.keys()].filter(id=>normalize(name(id)).includes(normalize(query)) && !roster.includes(id) && !keep.includes(id)).slice(0,8) : [];
   const extras=keep.filter(id=>!roster.includes(id));
   const recipe=[...recipes].find(([id])=>id===result);
   const reset=()=>{setPart('');setResult('')};
-  return <details className="pivot" ref={panel} onToggle={event=>{
+  return <details className="pivot" ref={panel} open={open} onToggle={event=>{
     const isOpen=event.currentTarget.open;
-    if (isOpen && !open) {select(roster);reset();search('');setAccess('checking')}
+    if (isOpen && !open) {select(roster);reset();search('');setOwned([]);searchItem('');setAccess('checking')}
     toggle(isOpen);
   }} onKeyDown={e=>{
     if(e.key==='Escape' && open && panel.current){
@@ -66,12 +81,12 @@ export function GuidePivot({current,roster,compare}:Props) {
       panel.current.querySelector('summary')?.focus();
     }
   }}>
-    <summary><Icon name="search" size={17}/>다른 덱 찾기 <span>경기 전 연습</span><Icon name="chevron" size={16}/></summary>
+    <summary data-pick="recommend"><Icon name="search" size={17}/>{current?'다른 덱 찾기':'내 기물로 덱 추천'} <span>경기 전 연습</span><Icon name="chevron" size={16}/></summary>
     {open && !ready && <p role="status">{access==='checking'?'게임 실행 확인 중…':'게임이 종료된 것을 확인한 뒤 비교할 수 있어요.'}</p>}
     {ready && <div className="pivot-grid">
       <section>
         <div className="pivot-label"><strong>남길 기물 {keep.length}명</strong>
-          <button onClick={()=>select(keep.length?[]:roster)}>{keep.length?'모두 빼기':'배치 불러오기'}</button></div>
+          {(keep.length>0 || roster.length>0) && <button onClick={()=>select(keep.length?[]:roster)}>{keep.length?'모두 빼기':'배치 불러오기'}</button>}</div>
         <div className="pivot-members">
           {[...roster,...extras].map((id,i,list)=>{
             const count=keep.filter(v=>v===id).length;
@@ -82,9 +97,19 @@ export function GuidePivot({current,roster,compare}:Props) {
             }}><Portrait entry={champions.get(id)} eager/>{name(id)}{active && <Icon name="check" size={14}/>}</button>
           })}
         </div>
-        <input type="search" placeholder="다른 기물 추가" aria-label="다른 기물 추가" value={query} onChange={e=>search(e.target.value)}/>
+        <input type="search" placeholder="챔피언 추가 · 예: 카이사" aria-label="다른 기물 추가" value={query} onChange={e=>search(e.target.value)}/>
         {normalize(query) && <div className="pivot-members">{other.length?other.map(id=>
           <button key={id} onClick={()=>{select([...keep,id]);search('')}}><Portrait entry={champions.get(id)}/>{name(id)} +</button>):'추가할 기물이 없어요.'}</div>}
+        {!current && <>
+          <input type="search" placeholder="완성 아이템 추가 · 예: 구인수" aria-label="완성 아이템 추가" value={itemQuery} onChange={e=>searchItem(e.target.value)}/>
+          <div className="pivot-members">
+            {owned.map(id=><button key={id} aria-pressed="true" onClick={()=>setOwned(owned.filter(x=>x!==id))}>
+              <Portrait entry={items.get(id)}/>{items.get(id)?.name} ×</button>)}
+            {foundItems.map(item=><button key={item.id} onClick={()=>{setOwned([...owned,item.id]);searchItem('')}}>
+              <Portrait entry={item}/>{item.name} +</button>)}
+            {normalize(itemQuery) && !foundItems.length && '추가할 장비 기록이 없어요.'}
+          </div>
+        </>}
         <div className="pivot-label"><strong>{result?items.get(result)?.name:part?items.get(part)?.name+' + 재료 선택':'아이템 재료 선택'}</strong>
           {part && <button onClick={reset}>재료 지우기</button>}</div>
         <div className="pivot-parts">{partIds.map(id=><button key={id} aria-label={items.get(id)?.name} title={items.get(id)?.name}
@@ -99,12 +124,14 @@ export function GuidePivot({current,roster,compare}:Props) {
         </div>}
       </section>
       <section className="pivot-results">
-        <strong aria-live="polite">다른 조합 {options.length}개 · 기물이 많이 겹치는 순</strong>
-        {!options.length && <p>{!keep.length && !part?'기물이나 재료를 골라 보세요.':'조건이 맞는 다른 덱이 없어요. 재료를 바꾸거나 다른 기물을 추가해 보세요.'}</p>}
-        {options.map(({guide,matchedIds,missingIds,focus,out})=>
-          <button key={guide.deck.id} onClick={()=>compare(guide.deck.id,focus ?? {champion:matchedIds[0]})}>
-            <strong>{guideTitle(guide)} <b>{matchedIds.length}명 유지</b></strong>
-            {focus && <span className="pivot-item"><Portrait entry={items.get(focus.item)}/>{items.get(focus.item)?.name} → {name(focus.champion)}</span>}
+        <strong aria-live="polite">후보 {options.length}개 · 기물{owned.length?' → 장비':''} 일치순</strong>
+        {!options.length && <p>{!keep.length && !part && !owned.length?'기물이나 아이템을 골라 보세요.':'일치하는 덱이 없어요. 기물이나 아이템 조건을 줄여 보세요.'}</p>}
+        {options.map(({guide,matchedIds,missingIds,focus,out,equipment})=>
+          <button key={guide.deck.id} onClick={()=>{
+            compare(guide.deck.id,focus ?? {champion:matchedIds[0]},{keep,part,result,owned});
+          }}>
+            <strong>{guideTitle(guide)} <b>{keep.length>0 && `${matchedIds.length}/${keep.length}명 유지 `}{owned.length>0 && `장비 ${equipment.length}/${owned.length}개`} · 관측 {guide.deck.sampleBoards}회</b></strong>
+            {[...new Set([focus,...equipment])].map(e=>e && <span key={e.item+e.champion} className="pivot-item"><Portrait entry={items.get(e.item)}/>{items.get(e.item)?.name} → {name(e.champion)}</span>)}
             {!!matchedIds.length && <span className="pivot-keep">유지 · {matchedIds.map(name).join(', ')}</span>}
             {!!out.length && <span>교체 · {out.map(name).join(', ')}</span>}
             {!!missingIds.length && <span>추가 · {missingIds.map(name).join(', ')}</span>}

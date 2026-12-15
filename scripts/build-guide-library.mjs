@@ -1,8 +1,13 @@
-import { writeFile } from 'node:fs/promises';
+import { readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
+const libraryPath = fileURLToPath(new URL('../apps/desktop/src/guide-library.json',import.meta.url));
+
+export async function buildGuideLibrary({apiBaseUrl='http://127.0.0.1:8080', output=libraryPath, refresh=false}={}) {
 async function read(path) {
-  const response = await fetch('http://127.0.0.1:8080/api/v1/' + path, {signal: AbortSignal.timeout(30000)});
+  const response = await fetch(apiBaseUrl + '/api/v1/' + path, {signal: AbortSignal.timeout(30000)});
   if (!response.ok) throw new Error('공략 자료 조회 실패 ' + response.status);
   return response.json();
 }
@@ -12,6 +17,10 @@ const champions = new Set(catalog.champions.map(c => c.id));
 const items = new Set(catalog.items.map(i => i.id));
 const fetchPage = page => read('compositions?page=' + page + '&size=100&sort=sample');
 const first = await fetchPage(0);
+const timestamp = Date.parse(first.dataSummary.lastIngestedAt);
+assert(Number.isFinite(timestamp));
+const previous = refresh ? JSON.parse(await readFile(output,'utf8')) : null;
+if (previous && timestamp <= Date.parse(previous.asOf)) return false;
 const groups = [...first.items];
 for (let page=1; page<first.totalPages; page++) {
   const current = await fetchPage(page);
@@ -24,6 +33,12 @@ assert.equal(new Set(groups.map(g=>g.id)).size, first.totalElements);
 assert.equal(groups.reduce((n,g)=>n+g.sampleBoards,0),first.dataSummary.boards);
 const rows = groups.filter(g=>g.setNumber === catalog.setNumber && g.queueId === 1100 && g.platform === 'kr');
 assert(rows.length > 0);
+if (previous) {
+  assert.equal(previous.catalog.releaseId, catalog.releaseId);
+  const counts = new Map(rows.map(row=>[row.id,row.sampleBoards]));
+  assert(previous.decks.every(deck=>counts.get(deck.id)>=deck.sampleBoards),
+    '기존 조합 또는 표본이 빠져 공략 갱신을 보류합니다.');
+}
 const decks = [];
 for (let index=0; index<rows.length; index+=5) {
   decks.push(...await Promise.all(rows.slice(index,index+5).map(async row => {
@@ -70,5 +85,13 @@ const {releaseId, setNumber, bundleVersion, locale} = catalog;
 const entry = ({id,name,imageUrl}) => ({id,name,imageUrl});
 const data = {asOf:first.dataSummary.lastIngestedAt, catalog:{releaseId,setNumber,bundleVersion,locale,
   champions:catalog.champions.map(c=>({...entry(c),cost:c.cost})),items:catalog.items.map(entry)}, decks};
-await writeFile(new URL('../apps/desktop/src/guide-library.json',import.meta.url), JSON.stringify(data));
-console.log({decks:decks.length, withGear:decks.filter(d=>d.equipment.length).length, examples:decks[0].equipment.slice(0,4)});
+const temp = `${output}.${process.pid}.tmp`;
+try {
+  await writeFile(temp, JSON.stringify(data), {flag:'wx'});
+  await rename(temp,output);
+} finally { await rm(temp,{force:true}); }
+console.log({decks:decks.length, withGear:decks.filter(d=>d.equipment.length).length, asOf:data.asOf});
+return true;
+}
+
+if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) await buildGuideLibrary();

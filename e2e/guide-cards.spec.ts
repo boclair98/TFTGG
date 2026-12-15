@@ -39,7 +39,7 @@ test('세트 19 해금, 시간 제한, 앞뒤 역할과 저비용 시작 조건�
       opening:starts[0].guide.steps.slice(0,4).map((u:any)=>[u.characterId,u.cell<14]),
       akali:gates.filter((g:any)=>g.id.includes('Akali')).length};
   });
-  expect(check).toMatchObject({count:156,bad:0,starter:0,akali:2,
+  expect(check).toMatchObject({count:library.decks.length,bad:0,starter:0,akali:2,
     labels:['DA_Galio19','DA_Nasus19','DA_RenataGlasc19','DA_Syndra19']});
   expect(check.opening).toContainEqual(['DA_Lillia19',true]);
   expect(check.opening).toContainEqual(['DA_Neeko19',false]);

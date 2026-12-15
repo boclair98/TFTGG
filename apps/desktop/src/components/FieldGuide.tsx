@@ -144,6 +144,28 @@ export function FieldGuide({guide, initialFocus, compare, priorGuide, onBack, on
           <span>{view.size} / {total}명</span>
         </div>
         </div>
+        <section className="guide-panel stage-plan" aria-label="단계별 구매와 배치">
+          <h3>단계별 구매와 배치 예시</h3>
+          <p>각 단계에서 새로 합류하는 기물입니다. 실제 상점 순서와 다를 수 있어요.</p>
+          {[...new Set([Math.min(4,total),Math.min(6,total),total])].map((size,i,limits)=>{
+            const additions=steps.slice(limits[i-1] ?? 0,size);
+            return <button key={size} aria-pressed={view.size===size} onClick={event=>{
+              resize(size);
+              event.currentTarget.closest('.field-layout')?.querySelector('.first-field')?.scrollIntoView({block:'nearest'});
+            }}>
+              <strong>{size===total?'완성':i===0?'초반':'중반'} {size}명 배치</strong>
+              {['앞쪽','뒤쪽'].map((label,side)=>{
+                const group=additions.filter(u=>Number(u.cell!>=14)===side);
+                return group.length>0 && <span key={label}><b>{label}</b>{group.map(u=>{
+                  const id=u.characterId;
+                  const cost=champions.get(id)?.cost;
+                  const gate=guide.gates.find(g=>g.id===id);
+                  return <span key={u.instanceId}>{name(id)} {cost!=null && `${cost}골드`}{gate && (gate.disputed?' · 확인 필요':' · 해금 필요')}</span>;
+                })}</span>;
+              })}
+            </button>;
+          })}
+        </section>
         {alternatives.length > 0 && <details className="guide-panel guide-variants">
           <summary>비슷한 덱 비교 · 완성 {total}명 기준<Icon name="chevron" size={16}/></summary>
           {alternatives.map(({guide:g, common, out, add})=>

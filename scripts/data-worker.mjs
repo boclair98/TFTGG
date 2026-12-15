@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readSyncOptions, syncApiData } from './sync-api-data.mjs';
+import { buildGuideLibrary } from './build-guide-library.mjs';
 
 const projectRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const intervalSeconds = Number(process.env.TFTGG_COLLECTION_INTERVAL_SECONDS ?? 900);
@@ -27,7 +28,11 @@ while (!abortController.signal.aborted) {
     collector = null;
     if (abortController.signal.aborted) break;
     // A rate limit or partial collection can still leave successfully persisted snapshots.
-    await syncApiData(options);
+    const {matches} = await syncApiData(options);
+    if (matches && !abortController.signal.aborted && options.platform==='kr' && options.setNumber===19 &&
+        options.bundleVersion==='16.24.1' && options.locale==='ko_KR') {
+      await buildGuideLibrary({apiBaseUrl:options.apiBaseUrl,refresh:true});
+    }
     if (exitCode !== 0) console.log('이번 수집은 전체 성공이 아닙니다. 체크포인트의 대기 시각과 다음 실행에서 복구합니다.');
   } catch (error) {
     console.error(`동기화 실패: ${error.message}`);
