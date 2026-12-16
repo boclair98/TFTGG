@@ -17,5 +17,15 @@ export default defineConfig(({ command }) => ({
     strictPort: true,
     proxy: { '/api': { target: 'http://127.0.0.1:8080' } },
   },
-  build: { outDir: 'dist', emptyOutDir: true, sourcemap: false },
+  build: {
+    outDir: 'dist', emptyOutDir: true, sourcemap: false,
+    // Keep the bundled observations and image index cacheable across UI-only builds.
+    rolldownOptions: {
+      output: {
+        codeSplitting: { groups: [
+          { name: 'guide-data', test: /[\\/]src[\\/](?:guide-library\.json|tft-art\.generated\.ts)$/ },
+        ] },
+      },
+    },
+  },
 }));

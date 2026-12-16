@@ -1,12 +1,21 @@
 package kr.tftgg.api;
 
+import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 
 class ApiException extends RuntimeException {
     final HttpStatus status;
     final String code;
+    final Map<String,Object> details;
     ApiException(HttpStatus status, String code, String message) {
-        super(message); this.status = status; this.code = code;
+        this(status, code, message, Map.of());
+    }
+    private ApiException(HttpStatus status, String code, String message, Map<String,Object> details) {
+        super(message); this.status = status; this.code = code; this.details = details;
+    }
+    static ApiException invalidMatch(int index, String message) {
+        return new ApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", message, Map.of("fields", List.of("matches["+index+"]")));
     }
     static ApiException invalid(String message) { return new ApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", message); }
     static ApiException unauthorized() { return new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "유효한 작업공간 또는 적재 인증이 필요합니다."); }

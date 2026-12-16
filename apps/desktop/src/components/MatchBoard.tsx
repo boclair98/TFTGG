@@ -14,14 +14,15 @@ type Props = {
   board:DeckUnit[];
   guide?:GuideInfo;
   focus:string;
+  readOnly:boolean;
   onUpdate:(match:Match)=>void;
   onClose:()=>void;
 };
 
-export function MatchBoard({match,title,units,board,guide,focus,onUpdate,onClose}:Props) {
+export function MatchBoard({match,title,units,board,guide,focus,onUpdate,onClose,readOnly}:Props) {
   const [selectedId,select]=useState(focus);
   const [moving,pick]=useState('');
-  const custom=!!match.layouts?.[match.stage]?.active;
+  const custom=!readOnly && !!match.layouts?.[match.stage]?.active;
   const selected=board.find(u=>u.instanceId===selectedId) ?? board[0];
   const champion=selected.characterId;
   const equipment=selected.itemIds[0];
@@ -43,7 +44,7 @@ export function MatchBoard({match,title,units,board,guide,focus,onUpdate,onClose
     if (custom) pick(unit.instanceId);
   }
   return <Modal title={`${title} · ${board.length}명`} className="match-board" wide onClose={onClose}>
-    <div className="formation-tools">
+    {!readOnly && <div className="formation-tools">
       <div role="group" className="library-tabs" aria-label="배치 비교">
         <button aria-pressed={!custom} onClick={()=>change('basic')}>A 기본</button>
         <button aria-pressed={custom} onClick={()=>change('custom')}>B 직접 배치</button>
@@ -52,7 +53,7 @@ export function MatchBoard({match,title,units,board,guide,focus,onUpdate,onClose
         onClick={()=>{pick('');onUpdate({...match,flipped:!match.flipped});}}>
         <Icon name="mirror" size={16}/>좌우 반전
       </button>
-    </div>
+    </div>}
     <Board units={board} champions={champions} items={items} beginner readonly={!custom}
       selectedId={custom ? moving : selected.instanceId} onCell={clickCell} onMove={custom ? drop : undefined}
       onEquipment={u=>{pick('');select(u.instanceId);}}/>

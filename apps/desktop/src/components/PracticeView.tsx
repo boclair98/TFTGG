@@ -10,7 +10,7 @@ import { Portrait } from './Portrait';
 import { PracticeItems } from './PracticeItems';
 import './practice.css';
 
-import {readAccess, type Access} from '../practice-access';
+import {readAccess, watchAccess, type Access} from '../practice-access';
 type Picker = 'champions' | 'items';
 type Search = ReturnType<typeof createPracticeSearch>;
 type Candidates = Awaited<ReturnType<Search>>;
@@ -73,30 +73,16 @@ export function PracticeView({ active, catalog, catalogError, loading, draft, on
     setOpening(false);
     pageTitle.current?.focus({ preventScroll: true });
     if (!window.tftgg) return () => { openRequest.current++; };
-    let watching = true;
-    let checking = false;
-    setAccess('checking');
-    async function refresh() {
-      if (checking) return;
-      checking = true;
-      const value = await readAccess();
-      if (watching) {
-        setAccess(value);
-        if (value !== 'ready') {
-          openRequest.current++;
-          setOpening(false);
-        }
+    const stop = watchAccess(value => {
+      setAccess(value);
+      if (value !== 'ready') {
+        openRequest.current++;
+        setOpening(false);
       }
-      checking = false;
-    }
-    void refresh();
-    const timer = setInterval(() => void refresh(), 5000);
-    window.addEventListener('focus', refresh);
+    });
     return () => {
-      watching = false;
       openRequest.current++;
-      clearInterval(timer);
-      window.removeEventListener('focus', refresh);
+      stop?.();
     };
   }, [active]);
 
@@ -118,9 +104,7 @@ export function PracticeView({ active, catalog, catalogError, loading, draft, on
         const candidates = await findCandidates();
         if (!current || !candidates) return;
         const after = await readAccess();
-        if (!current) return;
-        setAccess(after);
-        if (after !== 'ready') return;
+        if (!current || after !== 'ready') return;
         setReview({ input, catalog: currentCatalog, candidates });
         setSelectedId(candidates.candidates[0]?.composition.id ?? null);
       } catch (error) {
@@ -199,10 +183,8 @@ export function PracticeView({ active, catalog, catalogError, loading, draft, on
     setOpening(true);
     setOpenError('');
     try {
-      const before = await readAccess();
-      if (attempt !== openRequest.current) return;
-      setAccess(before);
-      if (before !== 'ready') return;
+      const before = await readAccess(true);
+      if (attempt !== openRequest.current || before !== 'ready') return;
       const next = createPracticePlan(input, catalog, candidate);
       const needed = candidate?.missingIds.length ? `더 필요한 기물 · ${entryNames(candidate.missingIds, champions)}` : '';
       const assigned = next.equipment.map(gear => {

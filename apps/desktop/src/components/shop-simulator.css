@@ -1,0 +1,63 @@
+.shop-simulator {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #334660;
+  border-radius: 14px;
+  background: #101a2c;
+  color: #f3f6fc;
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  color-scheme: dark;
+}
+
+.shop-sim-head { display: flex; align-items: center; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; }
+.shop-sim-head h3 { margin: 0; font-size: 17px; }
+.shop-sim-head strong, .shop-sim-gate b, .shop-sim-caution { color: #ffdb91; }
+.shop-simulator p, .shop-simulator ul { margin: 0; font-size: 13px; color: #b9c9df; }
+.shop-sim-group { display: grid; gap: 6px; }
+.shop-sim-pair, .shop-sim-stars { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
+.shop-simulator label { display: grid; gap: 5px; align-content: start; min-width: 0; margin: 0; font-weight: 600; font-size: 13px; }
+.shop-sim-pair label { grid-row: span 3; grid-template-rows: subgrid; align-items: end; }
+.shop-simulator :is(input[type=text], select, button) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid #546c8d;
+  background: #0b1322;
+  color: #f3f6fc;
+  font-size: 16px;
+}
+.shop-simulator :is(input, select, button, summary):focus-visible { outline: 2px solid #82f5e0; outline-offset: 2px; }
+.shop-simulator input[aria-invalid=true] { border-color: #ffb8ad; }
+.shop-simulator .shop-sim-error { color: #ffb8ad; font-size: 13px; }
+.shop-simulator .shop-sim-stars button { padding-inline: 3px; font-size: 14px; font-weight: 700; }
+.shop-sim-stars button span { font-size: 13px; font-weight: 500; }
+.shop-sim-stars button:hover { border-color: #68e9d3; }
+.shop-simulator .shop-fill { font-size:13px; color:#9ddcff; background:#172c48; padding:6px 4px; }
+.shop-sim-stars button[aria-pressed=true] { background: #15393e; border-color: #68e9d3; color: #80f5df; }
+.shop-simulator .shop-sim-budget { color: #ffdb91; margin-top: -4px; }
+.shop-sim-gate, .shop-sim-outcome { display: grid; align-content: start; gap: 4px; padding: 10px; border-radius: 10px; background: #1a2941; }
+.shop-sim-gate label { display: flex; gap: 8px; min-height: 44px; align-items: center; cursor: pointer; }
+.shop-sim-gate input[type=checkbox] { flex: none; width: 19px; height: 19px; min-height: 0; margin: 0; accent-color: #68e9d3; }
+.shop-sim-outcome { font-size: 13px; color: #c9d7eb; }
+.shop-sim-outcome strong { font-size: 18px; line-height: 1.4; color: #80f5df; }
+.shop-sim-track { height: 4px; border-radius: 4px; background: #3d506c; overflow: hidden; margin-bottom: 3px; }
+.shop-sim-track > div { height: 100%; background: #68e9d3; }
+.shop-simulator details { border-top: 1px solid #334660; }
+.shop-simulator summary { cursor: pointer; min-height: 44px; padding-block: 12px; color: #80f5df; font-weight: 600; }
+.shop-simulator ul { display: grid; gap: 6px; padding-left: 18px; }
+
+@media (max-width: 400px) {
+  .shop-simulator { padding: 10px; }
+  .shop-sim-pair, .shop-sim-stars { gap: 6px; }
+  .shop-sim-outcome { padding: 8px; }
+}

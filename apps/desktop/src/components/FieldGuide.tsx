@@ -1,6 +1,6 @@
 import { GuidePivot, type PivotCompare, type PivotDraft } from './GuidePivot';
 import type { DeckInput } from '../types';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import library from '../guide-library.json';
 import { guideBoard } from '../example-placement';
 import { champions, items, itemExample, name, overheadGear, recipes, similarGuides, guideTitle, type GuideFocus, type GuideInfo } from '../guide-index';
@@ -10,6 +10,7 @@ import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { TeamCode, teamCode } from './TeamCode';
 import { ShopPlan } from './ShopPlan';
+import { LevelGuide } from './LevelGuide';
 import { Bookmark } from './GuideCards';
 
 export const targetKey = 'tftgg.play.' + library.catalog.releaseId;
@@ -31,7 +32,8 @@ function readState(guide:GuideInfo, initialFocus?:GuideFocus) {
   return fresh;
 }
 
-export function FieldGuide({guide, initialFocus, compare, pivotDraft, priorGuide, onBack, onPopout, onEdit, recommend, onCodeCopied, saved, onSave, playing, onPlay}:{
+export function FieldGuide({guide, initialFocus, compare, pivotDraft, priorGuide, onBack, onPopout, onEdit, recommend, onCodeCopied, saved, onSave, playing, onPlay,onPracticeLevel}:{
+  onPracticeLevel?:(lesson:import('../coach').Lesson)=>void;
   playing:boolean; onPlay?:(target:GuideFocus)=>void;
   saved:boolean; onSave?:()=>void;
   onEdit?:(deck:DeckInput)=>void; recommend?:boolean; onCodeCopied?:()=>void;
@@ -45,13 +47,34 @@ export function FieldGuide({guide, initialFocus, compare, pivotDraft, priorGuide
   const [change,describe] = useState('');
   const [notice, report] = useState('');
   const [chooseGear, setChooseGear] = useState(false);
+  const [showLevels,setShowLevels] = useState(false);
+  const initialized=useRef(false);
   useEffect(()=>{
-    if (!initialFocus) return;
+    if (!initialFocus || initialized.current) return;
+    initialized.current=true;
     try {
       localStorage.setItem(stateKey(deck.id),JSON.stringify(initial));
       localStorage.setItem(targetKey,deck.id);
     } catch { report('이 창에서만 변경돼요.'); }
   },[deck.id,initialFocus,initial]);
+  useEffect(()=>{
+    // A passive window can read the chosen deck before the opening size and
+    // wearer have been saved. Follow that deck only, until the first interaction.
+    if (initialFocus || !new URLSearchParams(location.search).has('auto')) return;
+    function stop() {
+      window.removeEventListener('storage',resume);
+      window.removeEventListener('pointerdown',stop,true);
+      window.removeEventListener('keydown',stop,true);
+    }
+    function resume(event?:StorageEvent) {
+      if (!event || event.key===stateKey(deck.id)) setView(readState(guide));
+    }
+    window.addEventListener('storage',resume);
+    window.addEventListener('pointerdown',stop,true);
+    window.addEventListener('keydown',stop,true);
+    resume();
+    return stop;
+  },[deck.id,guide,initialFocus]);
   const units = guideBoard(steps, view.size, view.mirrored);
   const selected = units.find(u => u.instanceId === view.focus) ?? units[0];
   const unit = champions.get(selected.characterId)!;
@@ -64,6 +87,7 @@ export function FieldGuide({guide, initialFocus, compare, pivotDraft, priorGuide
   const gear = guide.gear.filter(entry => entry.champion === unit.id)
     .sort((a,b)=>Number(b.item === view.item) - Number(a.item === view.item));
   const compactItem = gear[0] && items.get(gear[0].item);
+  const preferred = {champion:unit.id,item:compactItem?.id};
   const compactParts = compactItem && recipes.get(compactItem.id);
   const other = units.find(u=>deck.equipment.some(e=>e.champion === u.characterId));
   const duplicate = deck.unitIds.indexOf(unit.id) !== deck.unitIds.lastIndexOf(unit.id);
@@ -122,12 +146,14 @@ export function FieldGuide({guide, initialFocus, compare, pivotDraft, priorGuide
           <Bookmark active={saved}/><span>{saved?'저장됨':'즐겨찾기'}</span>
         </button>}
         {onPopout && <button className={teamCode(deck.unitIds) ? 'button' : 'button primary'} aria-label="작은 창으로 보기" onClick={start}><Icon name="external"/><span>작은 창<span className="popout-suffix">으로 보기</span></span></button>}
-        {onPlay && <button className="button play-guide" onClick={()=>onPlay({champion:unit.id,item:compactItem?.id})}>
+        {onPlay && <button className="button play-guide" onClick={()=>onPlay(preferred)}>
           {playing?'한 판 이어하기':'이 덱으로 한 판'}<Icon name="arrow" size={16}/>
         </button>}
         <TeamCode deck={deck} start={onPopout && start} onCopied={onCodeCopied}/>
       </div>
     </header>
+    {showLevels && <LevelGuide id={deck.id} preferred={preferred} initialLevel={4} onClose={()=>setShowLevels(false)}
+      onPractice={onPracticeLevel} readOnly={!onPracticeLevel}/>}
     {!teamCode(deck.unitIds) && <p className="no-team-code">이 조합은 팀 코드가 확인되지 않아 배치와 장비만 보여 드려요.</p>}
     {notice && <p role="alert">{notice}</p>}
     {onPopout && <GuidePivot current={deck.id} roster={units.map(u=>u.characterId)} compare={compare} draft={pivotDraft}/>}
@@ -183,6 +209,9 @@ export function FieldGuide({guide, initialFocus, compare, pivotDraft, priorGuide
           </button> : <span>{boardUnits.some(u=>u.itemIds.length) ? '장비를 눌러 조합법 보기' : '기물을 눌러 위치 보기'}</span>}
           <span>{view.size} / {total}명</span>
         </div>
+        {guide.supported && total>=6 && <button className="button level-entry" onClick={()=>setShowLevels(true)}>
+          <Icon name="board" size={16}/>레벨별 빌드업<Icon name="arrow" size={16}/>
+        </button>}
         </div>
         <section className="guide-panel stage-plan" aria-label="단계별 구매와 배치">
           <h3>단계별 예시 · 합류하는 기물</h3>

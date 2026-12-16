@@ -1,10 +1,10 @@
-# TFTGG 0.8.0 심사 시연 안내
+# TFTGG 0.10.4 심사 시연 안내
 
-2026년 12월 12일 기준. 로컬 검토용이며 Riot과 Overwolf에 아직 제출하지 않았다.
+2026년 12월 16일 재확인. 로컬 검토용이며 Riot과 Overwolf에 아직 제출하지 않았다.
 
 ## 1분 시연
 
-1. `dist-windows/0.8.0/TFTGG-Review-0.8.0.html`을 브라우저에서 연다. Windows 앱에서는 상단 **복기**를 선택한다. 일반 설치본에서 Overwolf 미연결은 정상이다.
+1. `dist-windows/0.10.4/TFTGG-Review-0.10.4.html`을 브라우저에서 연다. Windows 앱에서는 **더보기 → 복기**를 선택한다. 직접 기록하는 **전적과 복기**는 별도 화면이다. 일반 설치본에서 Overwolf 미연결은 정상이다.
 2. **예시 재생**을 누른다. 5.5초마다 전장과 대기석, 보관함이 바뀐다. 시작 시 곡궁과 지팡이로 구인수의 격노검이 나오고, 중반에는 대검과 장갑으로 무한의 대검이 나온다. 후반에는 징크스의 장착 아이템과 별도로 조끼와 망토가 표시된다.
 3. 후보를 바꾸거나 보드 위 기물을 누르면 재생이 멈춘다. 더 필요한 기물, 배치 예시, 선택한 기물의 장비 기록을 비교한다. **종료**에서 빈 보관함을 확인한다. 4단계는 서로 다른 입력 상황을 보여 주는 가상 예시다.
 4. 설치본에는 실시간 추천, 상대 탐색, 상점 추적, 자동 구매·배치·장착이 없다. 기존 자동 공략은 게임을 감지해 미리 만들어진 내용을 연다.
@@ -24,6 +24,9 @@ Proposed monetization for review is Overwolf ads outside gameplay, subject to ap
 - 입력이 없는 경우와 빈 배열을 구분한다. 미확인 항목은 근거에서 제외한다. 경기 중 상대 정보, 실명, Riot ID, 원본 이벤트는 화면으로 보내지 않는다. 수신 모듈에서 본인 이름과 태그가 유일하게 일치하는 행만 추린다. 소환사 이름과 태그는 대조 중 메모리에 머물며 경기 종료 또는 초기화 때 폐기한다.
 
 ## 개발 및 승인 절차
+
+- [Riot 일반 정책](https://developer.riotgames.com/policies/general)과 [12월 DevRel 공지](https://developer.riotgames.com/devrel-update-december-2026.html)를 확인했다. 문서 정비와 심사 지연 공지가 개별 기능 승인을 대신하지 않는다. 앱 설정과 두 HTML에 비보증·상표 고지를 넣었다. 공개 전 제품 등록, 이용 약관과 개인정보 처리방침, 승인 범위를 재확인한다.
+- [Overwolf 게임 준수 지침](https://dev.overwolf.com/ow-electron/guides/game-compliance/overview)에 따라 지속 표시 인게임 오버레이를 심사안으로 제안하지 않는다. Windows의 독립 공략 창과 OW 심사용 수신 경로를 구분한다. 정식 게임 ID `28164`만 사용하고 PBE `28162`와 증강 이벤트는 제외한다. `match_state=false`만으로 종료를 판단하지 않는다.
 
 1. [Riot TFT 정책](https://developer.riotgames.com/docs/tft#game-policy)에 따라 모의 입력과 경기 종료 후 학습 범위를 분명히 설명한다. 경기 중 현재 상태에 따라 선택지를 바꾸는 기능은 미승인 사례다. 개인 기록이나 정적 오버레이에 필요한 RSO와 Production Key 및 심사 범위를 확인한다. 별도 승인 전 실제 수신을 활성화하지 않는다.
 2. [Overwolf 심사 요건](https://dev.overwolf.com/ow-electron/getting-started/guidelines-and-requirements/)에 따라 Riot 승인 증빙과 전체 OW Electron 앱을 준비한다. 아이디어와 완성 앱은 별도 심사다. 새 배포에는 Overwolf 광고 또는 구독이 필요하다. [개발자 약관](https://legal.overwolf.com/docs/overwolf/developers/developer-terms/)상 신규 개발자 계정은 첫 아이디어 제출 후 심사 전에 세금 별도 20달러를 한 번 결제한다. 거절만으로 환불되지 않으며 첫 수익 지급 요건을 충족하면 함께 돌려받는다. 로컬 시연에는 등록이나 결제가 필요 없다.

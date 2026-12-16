@@ -49,9 +49,17 @@ class ClientStatusMonitor {
     this.#probe = probe || (() => listRiotImages(includeLeagueGame, runTasklist));
   }
   invalidate() { this.#generation++; this.#cached = null; }
-  async get(enabled) {
+  async get(enabled, { fresh = false } = {}) {
     if (!enabled) { this.invalidate(); return status('disabled'); }
     if (this.#platform !== 'win32') return status('unsupported');
+    if (fresh) {
+      // A probe started before the workspace regained focus cannot grant access.
+      // Drain it before starting another tasklist pair, even on rapid refocus.
+      this.invalidate();
+      const version = this.#generation;
+      if (this.#pending) await this.#pending;
+      if (version !== this.#generation) return status('disabled');
+    }
     if (this.#cached && this.#clock() - this.#cached.at < 4000) return structuredClone(this.#cached.value);
     if (this.#pending) return this.#pending;
     const generation = this.#generation;

@@ -44,6 +44,7 @@ export function ClientPresence() {
       <span>시작 공략 자동 열기</span>
     </label>
     <p className="muted">{window.tftgg ? 'TFT를 켜면 시작 공략이 열려요. 직접 지정한 공략이 없으면 기본 공략을 보여 줘요.' : 'Windows 앱에서 사용할 수 있어요.'}</p>
+    {window.tftgg && <p className="muted">자동 열기와 별개로, 주 창에서는 편집·연습·복기를 제한하기 위해 이 PC의 TFT와 리그 게임 실행 여부를 확인해요.</p>}
     {enabled && <div className="client-presence-status" role="status"><b>{status ? labels[status.state] : 'TFT 실행 확인 중…'}</b></div>}
     {error && <p className="field-error" role="alert">{error}</p>}
   </section>;

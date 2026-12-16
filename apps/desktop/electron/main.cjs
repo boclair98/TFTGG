@@ -4,7 +4,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { app, BrowserWindow, Menu, Tray, clipboard, dialog, ipcMain, protocol, session, screen, safeStorage } = require('electron');
 const {
-  BridgePolicyError, validateApiRequest, sanitizeGuideDeck, validateCopyText, isTrustedIpcEvent, validateDraftScope,
+  BridgePolicyError, validateApiRequest, sanitizeGuideDeck, validateCopyText, isTrustedIpcEvent, validateDraftScope, validateGuideDisplay, starterQuery,
 } = require('./bridge-policy.cjs');
 const { SettingsStore, EncryptedTokenStore } = require('./storage.cjs');
 const { DesktopApiClient } = require('./api-client.cjs');
@@ -32,6 +32,7 @@ function registerGuideShortcut(window) {
 }
 const { EncryptedDraftStore } = require('./draft-store.cjs');
 const { createAutoGuideWatcher } = require('./auto-guide.cjs');
+const { createGuideWindowState } = require('./guide-window.cjs');
 const starterGuide = require('./starter-guide.json');
 
 const isolatedTestProfile = developmentTestProfile(process.argv, app.isPackaged);
@@ -56,6 +57,7 @@ const installed = app.isPackaged && process.platform === 'win32'
   && fs.existsSync(path.join(path.dirname(process.execPath), '.tftgg-installed'));
 let mainWindow;
 let guideWindow;
+let guideWindowState;
 let tray;
 let settingsStore;
 let tokenStore;
@@ -146,7 +148,8 @@ async function showWorkspace() {
 }
 
 async function openGuide(guide, { passive = false, isCurrent = () => true, level = 7 } = {}) {
-  const guideUrl = `${rendererDocument}?guide=1${guide.catalog ? '&level=' + level : ''}`;
+  // Manual match previews must work before access checks or a first saved purchase.
+  const guideUrl = `${rendererDocument}?guide=1${guide.catalog ? '&' + starterQuery(level) : ''}`;
   const destination = passive ? guideUrl + '&auto=1' : guideUrl;
   const existing = guideWindow;
   if (existing && !existing.isDestroyed()) {
@@ -163,22 +166,24 @@ async function openGuide(guide, { passive = false, isCurrent = () => true, level
     } else if (isCurrent()) existing.showInactive();
     return;
   }
-  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const width = Math.min(460, area.width);
-  const height = Math.min(820, area.height);
+  const geometry = guideWindowState.options();
   const window = new BrowserWindow({
-    title: 'TFTGG · 시작 공략', icon: appIcon, width, height, minWidth: 340, minHeight: 480,
-    x: area.x + Math.max(0, area.width - width - 24), y: area.y + Math.min(24, Math.max(0, area.height - height)),
-    alwaysOnTop: true, skipTaskbar: false, show: false,
+    title: 'TFTGG · 시작 공략', icon: appIcon, ...geometry,
+    skipTaskbar: false, show: false,
     backgroundColor: windowBackground, webPreferences: webPreferences(),
   });
   guideWindow = window;
+  guideWindowState.track(window);
   registerGuideShortcut(window);
   const record = secureWindow(window, 'guide', guide);
   record.manual = !passive;
   window.setMenu(null);
   window.once('ready-to-show', () => {
     if (window.isDestroyed()) return;
+    // Windows can add the resize frame again when opening against a display edge.
+    // Reapply outer DIPs after native creation so repeated starts do not grow the guide.
+    const {x,y,width,height}=geometry;
+    window.setBounds({x,y,width,height});
     if (record.manual) window.show();
     else if (isCurrent()) window.showInactive();
     else window.close();
@@ -238,10 +243,11 @@ function summarizePinnedGuide(snapshot) {
 }
 
 function installBridge() {
-  registerHandler('tftgg:guide-display', (opacity, record) => {
-    if (record.role !== 'guide' || ![100,90,80,null].includes(opacity)) throw new BridgePolicyError();
+  registerHandler('tftgg:guide-display', (input, record) => {
+    const { opacity, alwaysOnTop } = validateGuideDisplay(input, record.role);
     if (opacity !== null) record.window.setOpacity(opacity / 100);
-    return { shortcutActive, opacity:Math.round(record.window.getOpacity() * 100) };
+    if (alwaysOnTop !== undefined) record.window.setAlwaysOnTop(alwaysOnTop);
+    return { shortcutActive, opacity: Math.round(record.window.getOpacity() * 100), alwaysOnTop: record.window.isAlwaysOnTop() };
   });
   registerHandler('tftgg:api', async (request, record) => {
     const validated = validateApiRequest(request);
@@ -263,7 +269,7 @@ function installBridge() {
   }, { mainOnly: true });
   registerHandler('tftgg:get-client-status', () => clientStatusMonitor.get(settingsStore.get().clientDetectionEnabled), { mainOnly: true });
   registerHandler('tftgg:review', () => reviewSession.read(practiceStatusMonitor), { mainOnly: true });
-  registerHandler('tftgg:get-practice-status', () => practiceStatusMonitor.get(true), { mainOnly: true });
+  registerHandler('tftgg:get-practice-status', fresh => practiceStatusMonitor.get(true, { fresh: fresh === true }), { mainOnly: true });
   registerHandler('tftgg:get-draft', (input) => draftStore.load(validateDraftScope(input, settingsStore.get().apiBaseUrl)), { mainOnly: true });
   registerHandler('tftgg:save-draft', (input) => draftStore.save(validateDraftScope(input, settingsStore.get().apiBaseUrl, true), { deck: input.deck }), { mainOnly: true });
   registerHandler('tftgg:clear-draft', (input) => draftStore.clear(validateDraftScope(input, settingsStore.get().apiBaseUrl)), { mainOnly: true });
@@ -296,7 +302,7 @@ function installBridge() {
   }, { mainOnly: true });
   registerHandler('tftgg:copy-text', (text) => { clipboard.writeText(validateCopyText(text)); });
   registerHandler('tftgg:open-starter-guide', async level => {
-    if (![2, 5, 7].includes(level)) throw new BridgePolicyError();
+    if (level === undefined) throw new BridgePolicyError();
     await openGuide({ ...starterGuide, plannerCode: null, apiBaseUrl: settingsStore.get().apiBaseUrl }, { level });
   }, { mainOnly: true });
   registerHandler('tftgg:open-guide', async (input) => {
@@ -359,6 +365,7 @@ else {
     session.defaultSession.setPermissionCheckHandler(() => false);
     settingsStore = new SettingsStore(app.getPath('userData'), { defaultClientDetectionEnabled: installed });
     await settingsStore.load();
+    guideWindowState = createGuideWindowState(app.getPath('userData'), screen);
     tokenStore = new EncryptedTokenStore(app.getPath('userData'), safeStorage);
     draftStore = new EncryptedDraftStore(app.getPath('userData'), safeStorage, () => tokenStore.canPersist());
     pinnedGuideStore = new EncryptedDraftStore(app.getPath('userData'), safeStorage, () => tokenStore.canPersist(), { guide: true });

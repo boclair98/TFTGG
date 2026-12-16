@@ -7,6 +7,7 @@ const frontCells = [3, 2, 4, 1, 5, 0, 6, 10, 9, 11, 8, 12, 7, 13];
 const backCells = [26, 22, 24, 21, 27, 23, 25, 15, 19, 17, 14, 20, 16, 18];
 const frontFirst = [...frontCells, ...backCells];
 const backFirst = [...backCells, ...frontCells];
+export const isFront = (id:string) => front.has(id);
 
 // A subset of a target lineup, not a reconstruction of earlier rounds.
 export function guideSteps(ids: string[], champions: ReadonlyMap<string, {cost?: number | null}>) {

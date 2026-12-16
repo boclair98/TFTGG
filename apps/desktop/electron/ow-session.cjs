@@ -71,8 +71,8 @@ function createReviewSession(packages) {
       if (status !== 'ready') return { status };
       const current = generation;
       const client = await monitor.get(true);
-      if (current !== generation || status !== 'ready' || client.gameProcessDetected
-        || !['not_detected', 'client_running', 'tft_client_running'].includes(client.state)) return {status:'locked'};
+      if (current !== generation || status !== 'ready' || client.gameProcessDetected || client.tftClientDetected
+        || !['not_detected', 'client_running'].includes(client.state)) return {status:'locked'};
       return {status, snapshot:structuredClone(result)};
     }
   };

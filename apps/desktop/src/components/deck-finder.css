@@ -1,0 +1,49 @@
+.home-brand {display:inline-flex;align-items:center;background:none;padding:0;border:0;color:inherit}
+.deck-finder,.beginner.build-home {max-width:1000px;margin:auto;padding:clamp(18px,4vh,44px) 24px 12px}
+.deck-finder header,.finder-chips,.finder-chips button,.finder-open,.build-head,.finder-lineup {display:flex;align-items:center;gap:8px}
+.deck-finder header,.build-head {justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.deck-finder h1,.build-head h1 {font-size:clamp(21px,3vw,28px);letter-spacing:-.6px}
+.deck-finder .search-input {width:min(100%,360px);background:#101e33;margin:0}
+.deck-finder input {min-width:0}
+.finder-decks {display:grid;gap:8px;margin-bottom:10px}
+.finder-decks>button {
+  display:grid;grid-template-columns:minmax(175px,1fr) minmax(0,2fr) auto;gap:18px;align-items:center;
+  color:var(--text);text-align:left;background:#121f34;border:1px solid #334967;
+  border-radius:13px;padding:14px 18px;min-width:0;word-break:keep-all;overflow-wrap:anywhere;
+}
+.finder-decks>button:hover,.finder-chips button:hover {background:#1b3045;border-color:var(--ice)}
+.finder-decks>button:first-child {border-color:#468783;background:linear-gradient(115deg,#163337,#14243a 65%)}
+.finder-name strong {font-size:18px}
+.finder-timing {display:block;font-size:14px;font-weight:650;color:var(--ice);margin-top:5px}
+.finder-name small {display:block;color:#b4c3dc;margin-top:4px;font-size:13px}
+.finder-lineup {gap:4px;flex-wrap:wrap}
+.finder-lineup .portrait {display:flex;width:clamp(30px,4vw,44px);height:clamp(30px,4vw,44px);border:1px solid #60718a;border-radius:8px}
+.finder-lineup [data-kept=true] .portrait {border:2px solid var(--ice)}
+.finder-open {color:var(--ice);font-weight:700}
+.finder-chips {flex-wrap:wrap;margin-bottom:12px;font-size:14px}
+.finder-chips b {margin-right:4px}
+.finder-chips button {border:1px solid #3f5772;border-radius:8px;color:var(--text);background:#192d46;padding:5px 9px}
+.finder-chips .portrait {width:26px;height:26px;border-radius:5px}
+.deck-finder details {font-size:13px;color:#a8b8ce;line-height:1.6}
+.deck-finder summary {cursor:pointer;padding-block:4px}
+.deck-finder+.beginner.match-page {min-height:0;padding-top:20px;border-top:1px solid #31445c;margin-top:12px}
+.deck-finder+.match-page h1 {font-size:20px;margin:8px 0 12px}
+.deck-finder+.match-page .match-list[data-compact=false] button {min-height:124px}
+.build-head button:first-of-type {margin-left:auto}
+.build-home .level-rail {top:0}
+.build-sub {display:flex;flex-wrap:wrap;gap:2px 16px}
+.build-sub p {margin:0}
+@media(max-width:820px) {
+  .deck-finder,.beginner.build-home {padding:16px 12px 8px}
+  .finder-decks>button {grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:10px 12px}
+  .finder-name strong {font-size:16px}
+  .finder-timing {font-size:13px;margin:3px 0}
+  .finder-name small {margin-top:1px;font-size:12px}
+  .finder-lineup {grid-row:2;grid-column:1/-1;gap:3px}
+  .finder-lineup .portrait {width:clamp(21px,7.2vw,36px);height:clamp(21px,7.2vw,36px);border-radius:5px}
+  .finder-open {font-size:14px;gap:3px}
+  .deck-finder header,.build-head {margin-bottom:10px}
+  .deck-finder .search-input {width:100%}
+  .build-head h1 {font-size:18px;margin-right:auto}
+  .build-head button:first-of-type {margin-left:0}
+}

@@ -7,6 +7,7 @@ import { Board } from './Board';
 import { Icon } from './Icon';
 import { Portrait } from './Portrait';
 import { TeamCode } from './TeamCode';
+import { LevelGuide } from './LevelGuide';
 import './beginner-guide.css';
 
 const { deck, catalog } = starter;
@@ -28,11 +29,12 @@ type GuideProps = {
   pivotDraft?: PivotDraft;
   onPopout?: (level: number) => void;
   onPractice?: () => void;
+  onPracticeLevel?: (lesson:import('../coach').Lesson)=>void;
   onPlay?: (stage:number) => void;
   playing?: boolean;
 };
 
-export function BeginnerGuide({ initialLevel, onPopout, onPractice, onBack, onStage, compare, pivotDraft, onPlay, playing }: GuideProps) {
+export function BeginnerGuide({ initialLevel, onPopout, onPractice, onPracticeLevel, onBack, onStage, compare, pivotDraft, onPlay, playing }: GuideProps) {
   const fieldRef = useRef<HTMLElement>(null);
   const [stage, setStage] = useState(() => stages.find(value => value.level === initialLevel) ?? stages[2]);
   const [selectedId, setSelectedId] = useState('DA_Gnar19');
@@ -42,6 +44,7 @@ export function BeginnerGuide({ initialLevel, onPopout, onPractice, onBack, onSt
   const champion = champions.get(selectedId)!;
   const front = selected.cell < 14;
   const compact = !onPopout;
+  const [levels,showLevels]=useState(false);
 
   function previewStage(next: typeof stage) {
     setStage(next);
@@ -93,6 +96,8 @@ export function BeginnerGuide({ initialLevel, onPopout, onPractice, onBack, onSt
           </button>)}
         </div>
         <p className="step-tip" aria-live="polite">{stage.tip}</p>
+        {levels && <LevelGuide id="starter" initialLevel={stage.level} readOnly={!onPracticeLevel}
+          onClose={()=>showLevels(false)} onPractice={onPracticeLevel}/>}
       </section>
 
       <section ref={fieldRef} className="first-field" aria-label="기물 배치">
@@ -131,6 +136,7 @@ export function BeginnerGuide({ initialLevel, onPopout, onPractice, onBack, onSt
       </section>
     </div>
     <div className="starter-basics">
+      <button className="button level-entry" onClick={()=>showLevels(true)}>레벨별 빌드업<Icon name="arrow" size={16}/></button>
       <div><strong>골드를 모으는 이유</strong><p>기본 이자는 10골드마다 1골드씩, 50골드에서 최대 5골드예요. 체력이 빠르게 줄면 이자보다 전장 강화가 먼저예요.</p></div>
       <div><strong>새로고침과 레벨업</strong><p>새로고침은 상점 후보를 바꿔요. 레벨이 오르면 한 명 더 배치할 수 있고 비싼 챔피언을 찾기 쉬워져요.</p></div>
       {onPopout && <TeamCode deck={{unitIds:deck.units.map(u=>u.characterId)}}/>}

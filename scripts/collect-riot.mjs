@@ -1,10 +1,11 @@
-import { readFile, mkdir, open, unlink, rename } from 'node:fs/promises';
+import { readFile, mkdir, open, unlink } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
-import { randomUUID, createHash } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { RiotApiClient } from '../src/integrations/riot-api.mjs';
 import { collectRiotMatches } from '../src/collection/riot-collector.mjs';
 import { buildCompositionStatistics } from '../src/collection/riot-match-data.mjs';
-import { loadDataset, saveDatasetAtomic } from '../src/collection/riot-dataset.mjs';
+import { writeJsonAtomic } from '../src/collection/riot-dataset.mjs';
+import { recoverCollection, saveCollection } from '../src/collection/learning-export.mjs';
 
 const HELP = `TFTGG Riot 로컬 수집기
 
@@ -12,6 +13,7 @@ const HELP = `TFTGG Riot 로컬 수집기
 기본 실행: npm run collect:riot
 연결만 확인: npm run check:riot
 선택 옵션: --players 3 --matches-per-player 5 --max-new 15 --start 0 --max-requests 40
+--learning: 새 경기 중 수집 시점 챌린저 본인의 4위 이내 최종 명단만 별도 저장
 직접 실행: node --env-file=.env.local scripts/collect-riot.mjs [옵션]
 
 표준 랭크 큐 1100만 저장합니다. 반복 실행은 기존 경기를 중복 저장하지 않습니다.
@@ -26,6 +28,7 @@ function parseOptions(args) {
     const arg = args[index];
     if (arg === '--help') return { help: true };
     if (arg === '--check') { result.check = true; continue; }
+    if (arg === '--learning') { result.learning = true; continue; }
     if (!Object.hasOwn(names, arg) || seen.has(arg) || !/^\d+$/.test(args[index + 1] ?? '')) {
       throw new Error('수집 옵션이 올바르지 않습니다. --help로 사용법을 확인하세요.');
     }
@@ -54,22 +57,6 @@ async function readCheckpoint(path) {
   }
 }
 
-async function writeJsonAtomic(path, value) {
-  const temporary = `${path}.${randomUUID()}.tmp`;
-  let handle;
-  try {
-    handle = await open(temporary, 'wx', 0o600);
-    await handle.writeFile(JSON.stringify(value, null, 2) + '\n', 'utf8');
-    await handle.sync();
-    await handle.close();
-    handle = null;
-    await rename(temporary, path);
-  } finally {
-    await handle?.close().catch(() => {});
-    await unlink(temporary).catch((error) => { if (error.code !== 'ENOENT') throw error; });
-  }
-}
-
 function failureMessage(reason) {
   if (reason.status === 401 || reason.status === 403) return '키가 만료됐거나 유효하지 않거나 해당 API 권한이 없습니다. 개발자 포털에서 확인해 주세요.';
   if (reason.code === 'RATE_LIMIT') return 'Riot 요청 제한으로 중단했습니다. 표시된 재개 시각 이후 다시 실행하세요.';
@@ -83,6 +70,9 @@ async function main() {
   if (options.help) { console.log(HELP); return; }
   const platform = (process.env.RIOT_PLATFORM || 'kr').toLowerCase();
   const routing = (process.env.RIOT_ROUTING || 'asia').toLowerCase();
+  if (options.learning && (process.env.RIOT_GAME_NAME?.trim() || process.env.RIOT_TAG_LINE?.trim())) {
+    throw new Error('학습 자료는 챌린저 목록으로만 수집할 수 있습니다.');
+  }
   const client = new RiotApiClient({ apiKey: process.env.RIOT_API_KEY, platform, routing, maxRequests: options.maxRequests });
   const directory = resolve('.data', 'riot', platform);
   await mkdir(directory, { recursive: true, mode: 0o700 });
@@ -116,8 +106,10 @@ async function main() {
       return;
     }
 
-    const datasetPath = join(directory, 'matches.json');
-    const dataset = await loadDataset(datasetPath, { platform, routing });
+    const paths={matches:join(directory,'matches.json'), pending:join(directory,'learning.pending.json'),
+      learning:resolve('.data','learning',platform)};
+    const previous=await recoverCollection(paths,{platform,routing});
+    const dataset={...previous,matches:[...previous.matches],excludedMatchIds:[...previous.excludedMatchIds]};
     const collection = await collectRiotMatches({
       client, dataset, ...options,
       gameName: process.env.RIOT_GAME_NAME?.trim() ?? '',
@@ -126,8 +118,7 @@ async function main() {
     if (client.blockedUntilEpochMs > Date.now()) {
       await writeJsonAtomic(checkpointPath, { blockedUntilEpochMs: client.blockedUntilEpochMs });
     }
-    // Dataset is the source of truth. Statistics can be rebuilt after interruption.
-    await saveDatasetAtomic(datasetPath, collection.dataset);
+    await saveCollection(paths,previous,collection);
     const statistics = {
       ...buildCompositionStatistics(collection.dataset.matches),
       datasetHash: createHash('sha256').update(JSON.stringify(collection.dataset)).digest('hex'),
@@ -138,6 +129,8 @@ async function main() {
       ...collection.report,
       requests: client.requestCount,
       storedMatches: collection.dataset.matches.length,
+      learningBoards: collection.learningGroups.reduce((sum,g)=>sum+g.rosters.length,0),
+      excludedOutOfRange: statistics.excludedOutOfRange,
       observedBoards: statistics.totalBoards,
       compositionGroups: statistics.groups.length,
       savedTo: '.data/riot/' + platform + '/',

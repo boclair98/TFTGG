@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.*;
 @RestControllerAdvice
 class ApiErrorHandler {
     @ExceptionHandler(ApiException.class) ResponseEntity<ApiModels.ApiError> known(ApiException exception) {
-        return ResponseEntity.status(exception.status).body(new ApiModels.ApiError(exception.code,exception.getMessage(),Map.of()));
+        return ResponseEntity.status(exception.status).body(new ApiModels.ApiError(exception.code,exception.getMessage(),exception.details));
     }
     @ExceptionHandler(MethodArgumentNotValidException.class) ResponseEntity<ApiModels.ApiError> validation(MethodArgumentNotValidException exception) {
         return ResponseEntity.badRequest().body(new ApiModels.ApiError("INVALID_INPUT","입력 형식이나 허용 범위를 확인하세요.",

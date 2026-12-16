@@ -17,7 +17,7 @@ const secretPatterns = [/RGAPI-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[
 let textFiles = 0;
 for (const entry of entries) {
   const relative = entry.replace(/^[/\\]+/, '').replaceAll('\\', '/');
-  if (!allowedRoots.has(relative.split('/')[0]) || /(^|\/)(?:\.env(?:\.|$)|\.data|\.local|\.git)(?:\/|$)/.test(relative)
+  if (!allowedRoots.has(relative.split('/')[0]) || /(^|\/)(?:\.env(?:\.[^/]*)?|\.data|\.local|\.git)(?:\/|$)/i.test(relative)
     || relative.startsWith('electron/tests/') || /\.(?:map|pem|p12|key|log)$/.test(relative)) forbidden.push(relative);
   if (!/\.(?:cjs|mjs|js|json|html|css|txt|ya?ml)$/.test(relative)) continue;
   const buffer = asar.extractFile(archive, path.normalize(relative));

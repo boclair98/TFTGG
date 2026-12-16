@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 // The endpoint reference is authoritative for TFT match routing (including SEA).
 // https://developer.riotgames.com/api-details/tft-match-v1
-const PLATFORM_ROUTING = Object.freeze({
+export const PLATFORM_ROUTING = Object.freeze({
   br1: 'americas',
   la1: 'americas',
   la2: 'americas',

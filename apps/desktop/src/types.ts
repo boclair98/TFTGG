@@ -59,20 +59,21 @@ export type AppInfo = { version: string; packaged: boolean; updateStatus?: strin
 export type ApiEnvelope<T = unknown> = { ok: boolean; status: number; data: T };
 export type ApiRequest = { method: 'GET' | 'POST' | 'PUT' | 'DELETE'; path: string; body?: object; expectedApiBaseUrl?: string };
 export type ReviewResult = { status: 'unavailable' | 'waiting' | 'locked' | 'empty' | 'error' } | { status:'ready'; snapshot: import('../electron/ow-input.mjs').Inventory };
+export type GuideRequest = number | 'match' | {matchStage:number} | {build:string;level:number;round?:string};
 export type DesktopBridge = {
   api(request: ApiRequest): Promise<ApiEnvelope>;
   getSettings(): Promise<{ apiBaseUrl: string; clientDetectionEnabled?: boolean }>;
   setSettings(settings: { apiBaseUrl?: string; clientDetectionEnabled?: boolean }): Promise<void>;
   copyText(text: string): Promise<void>;
   openGuide(input: { deck: DeckInput }): Promise<void>;
-  openStarterGuide(level: number): Promise<void>;
-  guideDisplay?(opacity:100|90|80|null): Promise<{shortcutActive:boolean; opacity:number}>;
+  openStarterGuide(level: GuideRequest): Promise<void>;
+  guideDisplay?(opacity: 100 | 90 | 80 | null, alwaysOnTop?: boolean): Promise<{ shortcutActive: boolean; opacity: number; alwaysOnTop: boolean }>;
   getGuideDeck(): Promise<DeckInput | null>;
   getGuideCatalog(): Promise<Catalog | null>;
   getAppInfo(): Promise<AppInfo>;
   getClientStatus(): Promise<ClientStatus>;
   getReview?(): Promise<ReviewResult>;
-  getPracticeStatus(): Promise<ClientStatus>;
+  getPracticeStatus(fresh?: boolean): Promise<ClientStatus>;
   getDraft(input: { apiBaseUrl: string }): Promise<DraftSnapshot | null>;
   saveDraft(input: { apiBaseUrl: string; deck: DeckInput }): Promise<{ savedAt: string; persisted: boolean }>;
   clearDraft(input: { apiBaseUrl: string }): Promise<void>;

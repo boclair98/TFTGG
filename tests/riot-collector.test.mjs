@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { collectRiotMatches } from '../src/collection/riot-collector.mjs';
+import { recoverCollection, saveCollection } from '../src/collection/learning-export.mjs';
 
 const freshDataset = () => ({ schemaVersion: 1, platform: 'kr', routing: 'asia', matches: [], excludedMatchIds: [] });
 function rawMatch(id, queue = 1100) {
@@ -25,6 +29,29 @@ function fakeClient(ids, getMatch = async (id) => rawMatch(id)) {
   };
 }
 
+test('시드 수와 무관하게 수집 시 챌린저 명단에 있는 본인의 상위 보드만 익명 학습 그룹으로 남긴다',async()=>{
+  const client=fakeClient(['KR_1','KR_2','KR_3'],async id=>{
+    const payload=rawMatch(id);
+    payload.info.participants.forEach((p,i)=>{
+      p.puuid=`private-${i}`;
+      p.units=Array.from({length:7},(_,j)=>({...p.units[0],character_id:`Unit_${i}_${j}`}));
+    });
+    if (id==='KR_2') payload.info.participants[7].puuid='private-1';
+    if (id==='KR_3') payload.info.endOfGameResult='Incomplete';
+    return payload;
+  });
+  client.getChallengerLeague=async()=>({entries:[0,3,4].map(i=>({puuid:`private-${i}`}))});
+  const options={client,dataset:freshDataset(),learning:true,maxPlayers:1,now:()=>new Date('2026-12-10')};
+  const result=await collectRiotMatches(options);
+  assert.equal(result.learningGroups.length,1);
+  assert.deepEqual(result.learningGroups[0].rosters.map(r=>r[0]),['Unit_0_0','Unit_3_0']);
+  assert.doesNotMatch(JSON.stringify(result.learningGroups),/KR_|puuid|private-|TEST_ONLY_NAME|slot|placement/i);
+  assert.doesNotMatch(JSON.stringify(result.dataset),/puuid|private-|TEST_ONLY_NAME/i);
+  assert.deepEqual((await collectRiotMatches(options)).learningGroups,[]);
+  client.getAccountByRiotId=async()=>({puuid:'private-0'});
+  assert.deepEqual((await collectRiotMatches({...options,dataset:freshDataset(),gameName:'test',tagLine:'test'})).learningGroups,[]);
+});
+
 test('한 경기의 중복 발견과 재실행이 저장 경기·참가자 표본을 늘리지 않는다', async () => {
   const dataset = freshDataset();
   let requests = 0;
@@ -38,6 +65,44 @@ test('한 경기의 중복 발견과 재실행이 저장 경기·참가자 표�
   const saved = JSON.stringify(dataset);
   assert.equal(saved.includes('TEST_ONLY_PLAYER_ID'), false);
   assert.equal(saved.includes('TEST_ONLY_NAME'), false);
+});
+
+test('학습 자료 게시 중단 전후에 경기와 익명 그룹을 한 번만 복구한다',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'tftgg-recover-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const paths={matches:join(dir,'matches.json'),pending:join(dir,'learning.pending.json'),learning:join(dir,'learning')};
+  const client=fakeClient(['KR_1','KR_2'],async id=>{
+    const payload=rawMatch(id,id==='KR_1'?1100:1090);
+    payload.info.participants.forEach((p,i)=>{
+      p.puuid=i?`private-${i}`:'TEST_ONLY_SEED';
+      p.units=Array.from({length:7},(_,j)=>({...p.units[0],character_id:`Unit_${i}_${j}`}));
+    });
+    return payload;
+  });
+  const collection=await collectRiotMatches({client,dataset:freshDataset(),learning:true,now:()=>new Date('2026-12-10')});
+  await writeFile(paths.learning,'not a directory');
+  await assert.rejects(saveCollection(paths,freshDataset(),collection));
+  const pending=await readFile(paths.pending,'utf8');
+  assert.doesNotMatch(pending,/puuid|private-|TEST_ONLY_(NAME|SEED|PLAYER)/i);
+  assert.deepEqual(JSON.parse(await readFile(paths.matches,'utf8')),collection.dataset);
+  await rm(paths.learning);
+  const recover=()=>recoverCollection(paths,{platform:'kr',routing:'asia'});
+  assert.deepEqual(await recover(),collection.dataset);
+  const [file]=await readdir(paths.learning);
+  const exported=await readFile(join(paths.learning,file),'utf8');
+  assert.deepEqual(JSON.parse(exported).groups,collection.learningGroups);
+  assert.doesNotMatch(exported,/KR_|slot|placement/i);
+  // Terminated before renaming the dataset, or after publication but before cleanup.
+  await rm(paths.matches);
+  for (let i=0;i<2;i++) {
+    await writeFile(paths.pending,pending);
+    assert.deepEqual(await recover(),collection.dataset);
+    assert.deepEqual(await readdir(paths.learning),[file]);
+    await assert.rejects(readFile(paths.pending),{code:'ENOENT'});
+  }
+  await writeFile(paths.pending,pending.replace('Unit_0_0','altered'));
+  await assert.rejects(recover,/복구 기록/);
+  assert.equal(await readFile(join(paths.learning,file),'utf8'),exported);
 });
 
 test('매치 목록에 섞인 다른 큐를 표준 랭크 통계 데이터에 넣지 않는다', async () => {

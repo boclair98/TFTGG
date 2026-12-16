@@ -1,5 +1,5 @@
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import type { DeckInput } from '../types';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
+import type { DeckInput, GuideRequest } from '../types';
 import library from '../guide-library.json';
 import { champions, guides, guideTitle, itemExample, matchesTerm, name, searchFocus, type GuideFocus } from '../guide-index';
 import { RecipePicker } from './RecipePicker';
@@ -11,12 +11,21 @@ import { Portrait } from './Portrait';
 import { GuidePivot, type PivotDraft } from './GuidePivot';
 import { Icon } from './Icon';
 import { MatchGuide } from './MatchGuide';
+import { DeckFinder } from './DeckFinder';
+import { LevelGuide } from './LevelGuide';
+import { rounds } from '../level-path';
+import { modelReady } from '../roster-recommendations';
+import { useStudyAccess } from './StudyBoundary';
 import { matchKey, readMatch, starterStages, type Match } from '../match-plan';
 import './guide-library.css';
 import './field-guide.css';
 import './guide-cards.css';
 
-type Props = Parameters<typeof BeginnerGuide>[0] & {
+type Props = Omit<Parameters<typeof BeginnerGuide>[0], 'onPopout'> & {
+  onPopout?:(level:GuideRequest)=>void;
+  initialBuild?:string;
+  initialRound?:string;
+  initialPreview?:number;
   startFocused?:boolean;
   recommend?:boolean;
   conditions?:PivotDraft;
@@ -29,9 +38,17 @@ type Props = Parameters<typeof BeginnerGuide>[0] & {
 const lastKey = 'tftgg.guide.' + library.catalog.releaseId;
 const firstMatch:Match = {id:'starter',stage:0,bought:[],crafted:[]};
 const readyKey = 'tftgg.ready.' + library.catalog.releaseId;
-function prepared() {
+type Build={id:'build';target:string;level:number;round?:string};
+function checkedBuild(target:unknown,level:unknown,round?:unknown):Build|undefined {
+  if (typeof target==='string' && typeof level==='number' && Number.isInteger(level) && level>=1 && level<=10 &&
+      guides.some(g=>g.supported && g.deck.id===target && g.steps.length>=6)) {
+    return {id:'build',target,level,round:rounds.find(r=>r.id===round)?.id};
+  }
+}
+function prepared():Build|{id:string;level?:number;target?:never}|undefined {
   try {
     const value=JSON.parse(localStorage.getItem(readyKey) ?? 'null');
+    if (value?.id==='build') return checkedBuild(value.target,value.level,value.round);
     if (value?.id==='match' && readMatch()) return {id:'match',level:undefined};
     if (value?.id==='starter' && [2,5,7].includes(value.level)) return {id:'starter',level:Number(value.level)};
     const guide=guides.find(g=>g.deck.id===value?.id);
@@ -60,18 +77,40 @@ function loadSaved() {
   return new Set<string>();
 }
 
+export function returnToRecommendations() {
+  if (prepared()?.id!=='build') return;
+  try {
+    if (readMatch()) localStorage.setItem(readyKey,JSON.stringify({id:'match'}));
+    else localStorage.removeItem(readyKey);
+  } catch { /* Storage can be unavailable in a private window. */ }
+}
+
+function savedSnapshot() {
+  try { return {match:localStorage.getItem(matchKey),saved:localStorage.getItem(savedKey)}; }
+  catch { return; }
+}
+
 export function GuideLibrary(props: Props) {
   const auto = new URLSearchParams(location.search).has('auto');
-  const [ready] = useState(()=>props.recommend ? undefined : prepared());
-  const [recent,setRecent] = useState(()=>ready?.id==='match' ? '' : ready?.id ?? previousChoice(auto));
+  const preview=props.startFocused && !props.onPracticeLevel && [0,1,2].includes(props.initialPreview ?? -1)
+    ?props.initialPreview:undefined;
+  // The small Electron window cannot query game state. Keep it read-only.
+  const checked=useStudyAccess(!window.tftgg || !!props.onPracticeLevel);
+  const access=preview===undefined?checked:'unknown';
+  const study=access==='ready';
+  const [ready] = useState(()=>props.recommend && !props.startFocused ? undefined : prepared());
+  const [build,setBuild]=useState<Build|undefined>(()=>checkedBuild(props.initialBuild,props.initialLevel,props.initialRound) ??
+    ((auto || (props.startFocused && props.onPracticeLevel)) && ready?.target ? ready : undefined));
+  const [recent,setRecent] = useState(()=>ready?.id==='match' || ready?.id==='build' ? '' : ready?.id ?? previousChoice(auto));
   const [choice, setChoice] = useState(()=>{
+    if (build) return 'build';
     if (props.startFocused) return 'match';
     if (auto) return ready?.id ?? (recent ? '' : 'match');
     if (props.onPopout || props.recommend) return '';
     return ready?.id==='match' ? 'match' : previousChoice(false);
   });
   const [returnResult, setReturnResult] = useState('');
-  const stage=useRef((auto || props.onPopout ? ready?.level : undefined) ?? props.initialLevel ?? 2);
+  const stage=useRef((ready?.id==='starter' && (auto || props.onPopout) ? ready.level : undefined) ?? props.initialLevel ?? 2);
   const lastGuide = guides.find(g=>g.deck.id===recent);
   const resumeTitle = recent==='starter' ? '배치와 장비 배우기' : lastGuide && guideTitle(lastGuide);
   const [mode, setMode] = useState<typeof tabs[number][0]>('all');
@@ -88,6 +127,8 @@ export function GuideLibrary(props: Props) {
   const savedButton = useRef<HTMLButtonElement>(null);
   const [warning, warn] = useState('');
   const [match,setMatch] = useState(readMatch);
+  const [initialSnapshot]=useState(savedSnapshot);
+  const snapshot=useRef(initialSnapshot);
   const [ended,setEnded] = useState(0);
   const [replacement,replace] = useState<Match>();
   const host = useRef<HTMLDivElement>(null);
@@ -95,10 +136,10 @@ export function GuideLibrary(props: Props) {
   const origin = useRef('');
   const guide = guides.find(g=>g.deck.id === choice);
 
-  function prepare(id:string,level=2) {
-    if (!props.onPopout && !auto) return;
+  function prepare(id:string,level=2,target?:string,round?:string) {
+    if (!props.onPopout && !auto && !(props.onPracticeLevel && (target || choice==='build'))) return;
     try {
-      if (id) localStorage.setItem(readyKey,JSON.stringify({id,level}));
+      if (id) localStorage.setItem(readyKey,JSON.stringify({id,level,target,round}));
       else localStorage.removeItem(readyKey);
     } catch { warn('자동 열기 설정을 저장하지 못했어요.'); }
   }
@@ -108,18 +149,33 @@ export function GuideLibrary(props: Props) {
       if (auto && id) localStorage.setItem(targetKey,id);
     } catch { warn('이 창에서만 선택할 수 있어요. 다음 실행에는 선택이 저장되지 않아요.'); }
   }
+  function selectBuild(target:string,level:number,round?:string) {
+    const next=checkedBuild(target,level,round);
+    if (!next) return;
+    setBuild(next);
+    setChoice('build');
+    prepare('build',level,target,next.round);
+  }
+  function leaveBuild() {
+    setBuild(undefined);
+    setChoice(props.onPracticeLevel && study?'match':'');
+    if (props.onPracticeLevel) prepare(match?'match':'');
+    window.scrollTo(0,0);
+  }
   function updateMatch(next?:Match) {
     setMatch(next);
     if (next && !match) props.onRecommendationOpen?.('한 판');
     try {
       if (next) localStorage.setItem(matchKey,JSON.stringify(next));
       else localStorage.removeItem(matchKey);
+      if (snapshot.current) snapshot.current.match=next?JSON.stringify(next):null;
       warn('');
-      if (next && !match) prepare('match');
+      if (next) prepare('match');
     } catch { warn('기기에 저장할 수 없어 이 창에서만 체크할 수 있어요.'); }
   }
   function enterMatch(next:Match) {
     replace(undefined);
+    if (!study) { setChoice('match');return; }
     if (next!==match) updateMatch(next);
     setChoice('match');
     if (match) {
@@ -177,20 +233,28 @@ export function GuideLibrary(props: Props) {
     setSaved(next);
     try {
       localStorage.setItem(savedKey, JSON.stringify([...next]));
+      if (snapshot.current) snapshot.current.saved=JSON.stringify([...next]);
       warn('');
     } catch { warn('즐겨찾기를 기기에 저장하지 못했어요. 이 창에서만 유지돼요.'); }
   }
-  useEffect(()=>{
-    function sync(event:StorageEvent) {
-      if (event.key === savedKey || event.key === null) setSaved(loadSaved());
-      if (event.key === matchKey || event.key === null) {
+  useLayoutEffect(()=>{
+    function sync(event?:StorageEvent) {
+      if (event && event.key!==null && event.key!==matchKey && event.key!==savedKey) return;
+      const latest=savedSnapshot();
+      if (!latest) return;
+      if (latest.saved!==snapshot.current?.saved) setSaved(loadSaved());
+      if (latest.match!==snapshot.current?.match) {
         const next = readMatch();
         setMatch(next);
         if (!next) setEnded(n=>n+1);
         replace(undefined);
       }
+      snapshot.current=latest;
     }
     window.addEventListener('storage', sync);
+    // Activity suspends the listener while the trial shows an exercise. Only
+    // replace state when storage changed, preserving failed local writes.
+    sync();
     return () => window.removeEventListener('storage',sync);
   },[]);
   useEffect(()=>{
@@ -207,9 +271,10 @@ export function GuideLibrary(props: Props) {
       const target=prepared();
       if (!target) return;
       stop();
-      if (target.id==='match') setMatch(readMatch());
+      if (target.target) setBuild(target);
+      else if (target.id==='match') setMatch(readMatch());
       else setRecent(target.id);
-      if (target.level) stage.current=target.level;
+      if (target.id==='starter' && target.level) stage.current=target.level;
       setChoice(target.id);
     }
     window.addEventListener('storage',resume);
@@ -273,20 +338,32 @@ export function GuideLibrary(props: Props) {
   </button>;
   return <div className="guide-library" ref={host}>
     {warning && <p className="save-warning" role="alert">{warning}</p>}
-    {replacement && <Modal title="이번 판의 덱을 바꿀까요?" onClose={()=>replace(undefined)}>
+    {study && replacement && <Modal title="이번 판의 덱을 바꿀까요?" onClose={()=>replace(undefined)}>
       <p>현재 구매·장비 체크와 직접 배치를 지우고 새 덱의 {starterStages[replacement.stage].label}부터 시작해요.</p>
       <div className="button-row"><button className="button" onClick={()=>replace(undefined)}>취소</button>
         <button className="button primary" onClick={()=>enterMatch(replacement)}>덱 바꾸기</button></div>
     </Modal>}
-    {choice==='match' ? <MatchGuide key={`${match?.id ?? firstMatch.id}:${ended}`} match={match ?? firstMatch} onUpdate={updateMatch} onCodeCopied={props.onCodeCopied}
-      onPopout={props.onPopout && (()=>{enterMatch(match ?? firstMatch);props.onPopout!(2);})}
+    {(choice==='match' || choice==='build') && props.onPracticeLevel && modelReady && <DeckFinder active={choice==='match' && study} onPick={(id,level,round)=>{
+      props.onRecommendationOpen?.('추천');
+      selectBuild(id,level,round);
+    }}/>}
+    {choice==='build' && build ? <LevelGuide key={build.target} id={build.target} initialLevel={build.level} initialRound={build.round} onClose={leaveBuild}
+      onPractice={study?props.onPracticeLevel:undefined} readOnly={!study || !props.onPracticeLevel}
+      inline={{onLevel:props.onPracticeLevel?(level,round)=>selectBuild(build.target,level,round):undefined,
+        onPopout:props.onPopout && ((level,round)=>props.onPopout!({build:build.target,level,round}))}}/> :
+      choice==='match' ? <MatchGuide key={`${match?.id ?? firstMatch.id}:${ended}`} match={match ?? firstMatch} onUpdate={updateMatch} onCodeCopied={props.onCodeCopied}
+      access={access} initialPreview={preview}
+      onPracticeLevel={props.onPracticeLevel}
+      onPopout={props.onPopout && (stage=>{enterMatch(match ?? firstMatch);props.onPopout!(stage===undefined?'match':{matchStage:stage});})}
       onBack={leaveMatch} onEnd={()=>{updateMatch();prepare('');window.scrollTo(0,0);}}/> :
-      guide ? <FieldGuide key={guide.deck.id} guide={guide} initialFocus={focus} onEdit={props.onEdit} recommend={props.recommend} onCodeCopied={props.onCodeCopied}
-      playing={match?.id===choice} onPlay={guide.steps.length>=6 ? target=>startMatch(choice,target) : undefined}
+      guide ? <FieldGuide key={guide.deck.id} guide={guide} initialFocus={focus} onEdit={study?props.onEdit:undefined} recommend={props.recommend} onCodeCopied={props.onCodeCopied}
+      onPracticeLevel={study?props.onPracticeLevel:undefined}
+      playing={match?.id===choice} onPlay={study && guide.steps.length>=6 ? target=>startMatch(choice,target) : undefined}
       saved={saved.has(guide.deck.id)} onSave={props.recommend || onPopout ? ()=>save(guide.deck.id) : undefined}
       compare={compare} pivotDraft={detailDraft} priorGuide={priorGuide?.id ?? ''} onBack={onBack} onPopout={onPopout}/> :
       choice === 'starter' ? <BeginnerGuide {...props} key={choice} onStage={level=>{stage.current=level;prepare('starter',level)}}
-        playing={match?.id==='starter'} onPlay={index=>startMatch('starter',undefined,index)}
+        onPracticeLevel={study?props.onPracticeLevel:undefined}
+        playing={match?.id==='starter'} onPlay={study?index=>startMatch('starter',undefined,index):undefined}
         compare={compare} pivotDraft={detailDraft} initialLevel={stage.current} onBack={onBack} onPopout={onPopout}/> :
       props.recommend ? <main className="beginner recommendation-page">
         {banner}
@@ -298,7 +375,7 @@ export function GuideLibrary(props: Props) {
           </button>
         </header>
         <GuidePivot current="" roster={[]} draft={props.conditions} onConditions={props.onConditions} compare={show} returnResult={returnResult}/>
-        <p className="recommend-source">한국 랭크 · {collected} 수집 · 경기 전 연습용</p>
+        <p className="recommend-source">한국 랭크 · {collected} 적재 · 경기 전 연습용</p>
         {showSaved && <Modal title="즐겨찾기" className="saved-guides" onClose={()=>setShowSaved(false)}>
           {!saved.size && <p>공략에서 즐겨찾기를 누르면 이 기기에 저장돼요.</p>}
           {[...saved].reverse().map(id=>{
@@ -319,7 +396,7 @@ export function GuideLibrary(props: Props) {
       </main> : <main className="beginner library-list">
         {(match || (!hasCondition && (props.onPopout || auto))) && banner}
         <header className="first-heading">
-          <div><h1>{onPopout?'메타 덱':'이번 판 덱 고르기'}</h1><p>한국 랭크 · {guides.length}개 조합 · {collected} 수집</p></div>
+          <div><h1>{onPopout?'메타 덱':'이번 판 덱 고르기'}</h1><p>한국 랭크 · {guides.length}개 조합 · {collected} 적재</p></div>
           {onPopout && <div className="first-actions"><button aria-label="작은 창으로 보기" className="button" onClick={() => onPopout(2)}><Icon name="external" size={16}/><span>작은 창<span className="popout-suffix">으로 보기</span></span></button></div>}
         </header>
         {(auto || onPopout) && resumeTitle && <button className="resume-choice" data-pick="resume" onClick={()=>show(recent)}>

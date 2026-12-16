@@ -63,9 +63,10 @@ test('TFT data stays in main until match end, game exit and absence of another a
   event('match_end');
   assert.deepEqual(await session.read(idle),{status:'locked'});
   exit();
-  for (const state of ['unknown','game_running']) {
+  for (const state of ['unknown','game_running','tft_client_running']) {
     assert.deepEqual(await session.read({get:async()=>({state})}),{status:'locked'});
   }
+  assert.deepEqual(await session.read({get:async()=>({state:'client_running',tftClientDetected:true})}),{status:'locked'});
   const result = await session.read(idle);
   assert.equal(result.status,'ready');
   assert.equal(result.snapshot.loose.length,2);

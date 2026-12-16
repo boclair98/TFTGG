@@ -23,6 +23,7 @@ class ApiIntegrationTests {
     @Autowired MockMvc mvc;
     @Autowired JsonData json;
     @Autowired JdbcTemplate jdbc;
+    @Autowired jakarta.persistence.EntityManagerFactory entityManagerFactory;
 
     @BeforeEach void clearDatabase() {
         jdbc.update("delete from deck_shares"); jdbc.update("delete from decks"); jdbc.update("delete from workspaces");
@@ -365,6 +366,231 @@ class ApiIntegrationTests {
         mvc.perform(get("/api/v1/decks").header("Authorization","Bearer "+other).param("search","%")).andExpect(jsonPath("$.totalElements").value(1));
         mvc.perform(get("/api/v1/decks").header("Authorization","Bearer "+owner).param("search","a".repeat(101))).andExpect(status().isBadRequest());
         mvc.perform(get("/api/v1/decks").param("search","alpha")).andExpect(status().isUnauthorized());
+    }
+
+    @Test void emptyDatabaseAndUnverifiedResultsHaveNoInventedStatistics() throws Exception {
+        var empty=compositionPage("sample",0,30,1);
+        assertThat(empty.items()).isEmpty();
+        assertThat(empty.dataSummary()).isEqualTo(new ApiModels.DataSummary(0,0,0,null));
+        ingest(batch()).andExpect(status().isOk()).andExpect(jsonPath("$.boards").value(0)).andExpect(jsonPath("$.groups").value(0));
+        ingest(batch(boardMatch("KR_500",List.of(),1,"2026-12-09T11:00:00Z"),match("KR_501","Unverified_Result","test-build")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.inserted").value(2)).andExpect(jsonPath("$.boards").value(0));
+        mvc.perform(get("/api/v1/compositions").param("search","테스트")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.dataSummary.matches").value(2)).andExpect(jsonPath("$.totalElements").value(0));
+        assertThat(jdbc.queryForObject("select count(*) from composition_observations",Long.class)).isZero();
+    }
+
+    @Test void seaPlatformsFollowTheCollectionRoutingContract() {
+        for(String platform:List.of("ph2","th2","sg2","tw2","vn2","oc1")) {
+            assertThat(SourceData.validScope(platform,"sea",1100,19,"synthetic-test","standard")).isTrue();
+            assertThat(SourceData.validScope(platform,"asia",1100,19,"synthetic-test","standard")).isFalse();
+        }
+    }
+
+    @Test void inconsistentCatalogReleaseAndImageMetadataCannotActivateARelease() throws Exception {
+        importCatalog();
+        String body=json.write(releaseVariant("tft-set-20-17.1.1-ko_KR",20,"17.1.1","ko_KR"));
+        for (String invalid : List.of(
+            body.replace("tft-set-20-","tft-set-19-"),
+            body.replace("20-17.1.1-","20-16.24.1-"),
+            body.replace("17.1.1-ko_KR","17.1.1-en_US"),
+            body.replace("\"imageUrl\":null","\"imageUrl\":\"https://ddragon.leagueoflegends.com/cdn/16.24.1/img/tft-item/test.png\""),
+            body.replace("\"imageUrl\":null","\"imageUrl\":\"https://synthetic:private-marker@example.com/test.png\""))) {
+            assertThat(invalid).isNotEqualTo(body);
+            mvc.perform(post("/api/internal/catalog").header("X-Ingest-Token",INGEST).contentType(MediaType.APPLICATION_JSON).content(invalid))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("private-marker"))));
+        }
+        mvc.perform(get("/api/v1/catalog")).andExpect(jsonPath("$.releaseId").value("test-release"));
+        assertThat(jdbc.queryForObject("select count(*) from catalog_releases",Long.class)).isEqualTo(1);
+        mvc.perform(post("/api/internal/catalog").header("X-Ingest-Token",INGEST).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/catalog")).andExpect(jsonPath("$.releaseId").value("tft-set-20-17.1.1-ko_KR"));
+    }
+
+    @Test void activeNameSearchDoesNotRelabelOtherSetsAndBuildsStayDistinct() throws Exception {
+        importCatalog();
+        var current=boardMatch("KR_510",List.of(new ApiModels.MatchUnit("Test_UnitA",2,null,null)),2,"2026-12-09T11:00:00Z");
+        String build="Version 16.24.123.1 (Dec 9 2026/05:00:00) [PUBLIC] <Releases/16.24>";
+        var nextBuild=replaceMatch(current,"KR_511","GameComplete",build,current.collectedAt());
+        var previousSet=new ApiModels.SanitizedMatch("KR_512","kr","asia",1100,18,build,"standard",current.playedAt(),null,
+            current.collectedAt(),"GameComplete",current.participants());
+        ingest(batch(current,nextBuild,previousSet)).andExpect(status().isOk()).andExpect(jsonPath("$.groups").value(3));
+        mvc.perform(get("/api/v1/compositions").param("search","테스트 기물 A")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(2)).andExpect(jsonPath("$.items[0].setNumber").value(19))
+            .andExpect(jsonPath("$.items[1].setNumber").value(19)).andExpect(jsonPath("$.dataSummary.groups").value(3));
+        mvc.perform(get("/api/v1/compositions").param("unit","Test_UnitA")).andExpect(jsonPath("$.totalElements").value(3));
+        for (var group : compositionPage("sample",0,30,1).items()) {
+            mvc.perform(get("/api/v1/compositions/"+group.id()+"/insights")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.observedBoards").value(1)).andExpect(jsonPath("$.composition.gameVersion").value(group.gameVersion()))
+                .andExpect(jsonPath("$.composition.setNumber").value(group.setNumber()));
+        }
+    }
+
+    @Test void ambiguousJsonPrivateValuesAndInconsistentTimesRejectTheWholeBatch() throws Exception {
+        var good=match("KR_520","GameComplete","test-build");
+        var bad=match("KR_521","GameComplete","other-build");
+        String envelope=json.write(batch(good,bad)), source=json.write(bad);
+        for (String invalid : List.of(
+            source.replace("\"queueId\":1100","\"queueId\":1160,\"queueId\":1100"),
+            source.replace("\"slot\":0","\"slot\":null"),
+            source.replace("\"Test_UnitA\"","123"),
+            source.replace("\"itemNames\":[]","\"itemNames\":[true]"),
+            source.replace("\"itemIds\":[]","\"itemIds\":[9007199254740992]"),
+            source.replace("Test_UnitA","synthetic-player#TAG"),
+            source.replace("Test_UnitA","x".repeat(78)),
+            source.replace("\"itemNames\":[]","\"itemNames\":[\"KR_521\"]"),
+            source.replace("other-build","RGAPI-synthetic-marker"),
+            source.replace("other-build","build\\nsynthetic-marker"),
+            source.replace("GameComplete","puuid=synthetic-marker"),
+            source.replace(json.write(bad.playedAt()),String.valueOf(bad.playedAt().getEpochSecond())),
+            source.replace("\"gameCreatedAt\":null","\"gameCreatedAt\":\"2026-12-09T11:00:01Z\""),
+            source.replace(json.write(bad.collectedAt()),"\"2026-12-09T10:59:59Z\""),
+            source.replace(json.write(bad.collectedAt()),"\"2101-01-01T00:00:00Z\""))) {
+            String request=envelope.replace(source,invalid);
+            assertThat(request).isNotEqualTo(envelope);
+            mvc.perform(post("/api/internal/matches").header("X-Ingest-Token",INGEST).contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("synthetic-marker"))));
+        }
+        mvc.perform(post("/api/internal/matches").header("X-Ingest-Token",INGEST).contentType(MediaType.APPLICATION_JSON).content(envelope+" {}"))
+            .andExpect(status().isBadRequest());
+        assertThat(compositionPage("sample",0,30,1).dataSummary()).isEqualTo(new ApiModels.DataSummary(0,0,0,null));
+    }
+
+    @Test void sourceErrorsIdentifyOnlyTheInvalidMatchWhileEnvelopeErrorsStayUnscoped() throws Exception {
+        var good=match("KR_525","GameComplete","test-build");
+        var bad=boardMatch("KR_526",List.of(new ApiModels.MatchUnit("bad id",2,List.of(),List.of())),1,"2026-12-01T11:00:00Z");
+        for (var input : List.of(batch(bad),batch(good,bad))) {
+            ingest(input).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.details.fields[0]").value("matches["+(input.matches().size()-1)+"]"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("bad id"))));
+        }
+        ingest(new ApiModels.MatchBatch(1,"kr","europe",List.of(good),List.of()))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.details.fields").doesNotExist());
+        assertThat(compositionPage("sample",0,30,1).dataSummary()).isEqualTo(new ApiModels.DataSummary(0,0,0,null));
+    }
+
+    @Test void repeatedSnapshotsCountOnceAndCaseAliasesCannotBypassDeduplicationOrExclusion() throws Exception {
+        var first=match("Kr_530","GameComplete","first-build");
+        var retry=replaceMatch(first,first.matchId(),"GameComplete",first.gameVersion(),first.collectedAt().plusSeconds(60));
+        ingest(new ApiModels.MatchBatch(1,"kr","asia",List.of(first,retry),List.of("JP1_1")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.inserted").value(1))
+            .andExpect(jsonPath("$.duplicates").value(1)).andExpect(jsonPath("$.boards").value(2));
+        var before=compositionPage("sample",0,30,1).dataSummary();
+        ingest(batch(retry,first)).andExpect(status().isOk()).andExpect(jsonPath("$.duplicates").value(2));
+        ingest(batch(match("KR_530","GameComplete","first-build"))).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("SNAPSHOT_CONFLICT"));
+        ingest(new ApiModels.MatchBatch(1,"kr","asia",List.of(first),List.of("kr_530"))).andExpect(status().isBadRequest());
+        ingest(new ApiModels.MatchBatch(1,"kr","asia",List.of(),List.of("JP1_2","jp1_2"))).andExpect(status().isBadRequest());
+        assertThat(compositionPage("sample",0,30,1).dataSummary()).isEqualTo(before);
+        assertThat(jdbc.queryForObject("select count(*) from composition_observations",Long.class)).isEqualTo(2);
+    }
+
+    @Test void newBoardsCannotMaskMissingHistoricalStatisticsInEitherBatchOrder() throws Exception {
+        var old=match("KR_540","GameComplete","same-build");
+        var fresh=match("KR_541","GameComplete","same-build");
+        ingest(batch(old)).andExpect(status().isOk());
+        jdbc.update("delete from composition_observations");
+        jdbc.update("delete from composition_stats");
+        for (var input : List.of(batch(fresh,old),batch(old,fresh))) {
+            ingest(input).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("DATA_INCONSISTENCY"));
+        }
+        assertThat(jdbc.queryForObject("select count(*) from ingested_matches",Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from composition_stats",Long.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from composition_observations",Long.class)).isZero();
+    }
+
+    @Test void impossiblePartialCoverageAndOverfillingLegacyRowsAreRejected() throws Exception {
+        var first=boardMatch("KR_550",List.of(new ApiModels.MatchUnit("Test_UnitA",2,null,null)),1,"2026-12-09T11:00:00Z");
+        var second=replaceMatch(first,"KR_551","GameComplete",first.gameVersion(),first.collectedAt());
+        ingest(batch(first,second)).andExpect(status().isOk());
+        String id=compositionPage("sample",0,30,1).items().getFirst().id();
+        jdbc.update("delete from composition_observations where match_record_id=(select id from ingested_matches where match_id=?)",first.matchId());
+        jdbc.update("update composition_observations set placement=2");
+        mvc.perform(get("/api/v1/compositions/"+id+"/insights")).andExpect(status().isServiceUnavailable())
+            .andExpect(jsonPath("$.code").value("DATA_INCONSISTENCY"));
+        jdbc.update("update composition_observations set placement=1");
+        jdbc.update("update composition_stats set sample_boards=1, wins=1, top4=1, placement_sum=1");
+        ingest(batch(first)).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("DATA_INCONSISTENCY"));
+        assertThat(jdbc.queryForObject("select count(*) from composition_observations",Long.class)).isEqualTo(1);
+    }
+
+    @Test void legacyPaddingRemainsReadableWithoutAdmittingNewPaddedIds() throws Exception {
+        var unit=new ApiModels.MatchUnit("Test_UnitA",2,List.of("DA_Deathblade"),List.of());
+        var game=boardMatch("KR_559",List.of(unit),1,"2026-12-09T11:00:00Z");
+        var padded=new ApiModels.MatchUnit("Test_UnitA ",2,List.of("DA_Deathblade "),List.of());
+        ingest(batch(boardMatch("KR_558",List.of(padded),1,"2026-12-09T11:00:00Z"))).andExpect(status().isBadRequest());
+        ingest(batch(game)).andExpect(status().isOk());
+        String old=compositionPage("sample",0,30,1).items().getFirst().id();
+        String version=game.gameVersion()+" ";
+        String id=JsonData.hash(json.write(List.of("kr","asia",1100,19,version,"standard",List.of(padded.characterId()))));
+        // Check the old payload first, then simulate a pre-observation aggregate.
+        jdbc.update("update composition_observations set units_payload=?",json.write(List.of(
+            new ApiModels.MatchUnit("Test_UnitA",2,padded.itemNames(),List.of()))));
+        mvc.perform(get("/api/v1/compositions/"+old+"/insights")).andExpect(status().isOk());
+        jdbc.update("delete from composition_observations");
+        jdbc.update("update composition_stats set id=?, game_version=?, unit_ids=?",id,version,json.write(List.of(padded.characterId())));
+        var restored=compositionPage("sample",0,30,1).items().getFirst();
+        assertThat(restored.id()).isEqualTo(id);
+        assertThat(restored.unitIds()).containsExactly("Test_UnitA ");
+        mvc.perform(get("/api/v1/compositions/"+id+"/insights")).andExpect(status().isOk());
+    }
+
+    @Test void corruptObservationOrScopeCannotBePublishedAsComplete() throws Exception {
+        var unit=new ApiModels.MatchUnit("Test_UnitA",2,List.of(),List.of());
+        var game=boardMatch("KR_560",List.of(unit,unit),1,"2026-12-09T11:00:00Z");
+        ingest(batch(game)).andExpect(status().isOk());
+        String path="/api/v1/compositions/"+compositionPage("sample",0,30,1).items().getFirst().id();
+        String original=json.write(List.of(unit,unit));
+        for (String invalid : List.of("not-json","null","[null,null]",json.write(List.of(unit)),
+            original.replaceFirst("Test_UnitA","OtherUnit"),original.replace("\"starLevel\":2","\"starLevel\":0"),
+            original.replace("\"itemNames\":[]","\"itemNames\":[\"synthetic-player#TAG\"]"))) {
+            jdbc.update("update composition_observations set units_payload=?",invalid);
+            mvc.perform(get(path+"/insights")).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("DATA_INCONSISTENCY"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("synthetic-player"))));
+        }
+        jdbc.update("update composition_observations set units_payload=?, placement=2",original);
+        mvc.perform(get(path+"/insights")).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("DATA_INCONSISTENCY"));
+        jdbc.update("update composition_observations set placement=1, played_at=?",game.playedAt().minusSeconds(1));
+        ingest(batch(game)).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("DATA_INCONSISTENCY"));
+        jdbc.update("update composition_observations set played_at=?",game.playedAt());
+        jdbc.update("update composition_stats set set_number=20");
+        for (String endpoint : List.of("/api/v1/compositions",path,path+"/insights")) {
+            mvc.perform(get(endpoint)).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("DATA_INCONSISTENCY"));
+        }
+    }
+
+    @Test void observationReassignedToAnAbortedGameIsNotPublishedOrIgnoredOnRetry() throws Exception {
+        var complete=boardMatch("KR_570",List.of(new ApiModels.MatchUnit("Test_UnitA",1,null,null)),1,"2026-12-09T11:00:00Z");
+        var aborted=replaceMatch(complete,"KR_571","Abort_TooFewPlayers",complete.gameVersion(),complete.collectedAt());
+        ingest(batch(complete,aborted)).andExpect(status().isOk()).andExpect(jsonPath("$.boards").value(1));
+        String id=compositionPage("sample",0,30,1).items().getFirst().id();
+        jdbc.update("update composition_observations set match_record_id=(select id from ingested_matches where match_id=?)",aborted.matchId());
+        mvc.perform(get("/api/v1/compositions/"+id+"/insights")).andExpect(status().isServiceUnavailable())
+            .andExpect(jsonPath("$.code").value("DATA_INCONSISTENCY"));
+        ingest(batch(aborted)).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("DATA_INCONSISTENCY"));
+        assertThat(jdbc.queryForObject("select count(*) from composition_observations",Long.class)).isEqualTo(1);
+    }
+
+    @Test void batchIngestAndRetryDoNotPrepareOneStatementPerGameOrBoard() throws Exception {
+        var games=new ArrayList<ApiModels.SanitizedMatch>();
+        for (int i=0; i<40; i++) games.add(match("KR_"+(600+i),"GameComplete","build-"+i));
+        var input=batch(games.toArray(ApiModels.SanitizedMatch[]::new));
+        var stats=entityManagerFactory.unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        boolean wasEnabled=stats.isStatisticsEnabled();
+        stats.setStatisticsEnabled(true);
+        try {
+            for (int inserted : List.of(40,0)) {
+                long before=stats.getPrepareStatementCount();
+                ingest(input).andExpect(status().isOk()).andExpect(jsonPath("$.inserted").value(inserted))
+                    .andExpect(jsonPath("$.boards").value(80)).andExpect(jsonPath("$.groups").value(80));
+                assertThat(stats.getPrepareStatementCount()-before).as("prepared statements for 40 matches and 80 groups").isBetween(1L,19L);
+            }
+        } finally {
+            stats.setStatisticsEnabled(wasEnabled);
+        }
     }
 
     private ApiModels.CompositionPage compositionPage(String sort,int page,int size,long minSamples) throws Exception {

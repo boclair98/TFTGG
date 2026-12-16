@@ -161,6 +161,34 @@ function validateCopyText(value) {
   return value;
 }
 
+function starterQuery(input) {
+  if ([2,5,7].includes(input)) return `level=${input}`;
+  if (input === 'match') return 'level=2&match=1';
+  if (RECORD(input)) {
+    const keys = Object.keys(input);
+    if (keys.length === 1 && keys.includes('matchStage') && [0,1,2].includes(input.matchStage)) {
+      return `level=2&match=1&preview=${input.matchStage}`;
+    }
+    const hasRound = keys.includes('round');
+    if (keys.length === (hasRound ? 3 : 2) && keys.includes('build') && keys.includes('level') &&
+        (!hasRound || (typeof input.round === 'string' && /^(?:1-[1-4]|[2-8]-[1-7])$/.test(input.round))) &&
+        typeof input.build === 'string' && /^[a-f0-9]{64}$/.test(input.build) &&
+        Number.isInteger(input.level) && input.level >= 1 && input.level <= 10) {
+      return `level=${input.level}&build=${input.build}${hasRound ? `&round=${input.round}` : ''}`;
+    }
+  }
+  throw new BridgePolicyError();
+}
+
+function validateGuideDisplay(input, role) {
+  // The original IPC payload was just the opacity or null.
+  const request = RECORD(input) ? input : { opacity: input };
+  if (role !== 'guide' || Object.keys(request).some(key => !['opacity', 'alwaysOnTop'].includes(key))
+      || !Object.hasOwn(request, 'opacity') || ![100, 90, 80, null].includes(request.opacity)
+      || (request.alwaysOnTop !== undefined && typeof request.alwaysOnTop !== 'boolean')) throw new BridgePolicyError();
+  return { opacity: request.opacity, alwaysOnTop: request.alwaysOnTop };
+}
+
 function validateDraftScope(input, currentApiBaseUrl, withDeck = false) {
   const keys = withDeck ? ['apiBaseUrl', 'deck'] : ['apiBaseUrl'];
   if (!RECORD(input) || Object.keys(input).length !== keys.length || keys.some(key => !Object.hasOwn(input, key))) throw new BridgePolicyError();
@@ -177,5 +205,5 @@ function isTrustedIpcEvent(event, record) {
 
 module.exports = {
   DEFAULT_API_BASE_URL, BridgePolicyError, isLoopbackHostname, validateApiBaseUrl,
-  validateApiRequest, sanitizeGuideDeck, validateCopyText, isTrustedIpcEvent, validateDraftScope,
+  validateApiRequest, sanitizeGuideDeck, validateCopyText, validateGuideDisplay, isTrustedIpcEvent, validateDraftScope, starterQuery,
 };

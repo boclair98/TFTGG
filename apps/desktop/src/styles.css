@@ -105,7 +105,7 @@ button, .button { transition: background-color 120ms ease, border-color 120ms ea
 .extra-navigation summary { width:100%; height:100%; list-style:none; cursor:pointer; }
 .extra-navigation summary::-webkit-details-marker { display:none; }
 .extra-navigation[open] summary svg { transform:rotate(180deg); }
-.extra-navigation > div { z-index:3; position:absolute; right:0; top:calc(100% + 5px); min-width:136px; padding:5px; background:var(--surface); border-radius:11px; border:1px solid var(--control-border); box-shadow:0 6px 21px #060a2f9c; }
+.extra-navigation > div { z-index:3; position:absolute; right:0; top:calc(100% + 5px); min-width:158px; max-height:calc(100dvh - 122px); overflow-y:auto; padding:5px; background:var(--surface); border-radius:11px; border:1px solid var(--control-border); box-shadow:0 6px 21px #060a2f9c; }
 .extra-navigation button { border:none; background:none; width:100%; min-height:44px; display:flex; gap:9px; align-items:center; font-weight:600; padding:6px 12px; border-radius:7px; }
 .extra-navigation button:is(:hover,[aria-current=page]) { background:var(--hover); }
 .nav-button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 13px; background: transparent; border: 0; color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
@@ -154,6 +154,8 @@ button, .button { transition: background-color 120ms ease, border-color 120ms ea
 .board-count b { color: var(--accent); font-weight: 650; font-size: 17px; }
 .board-scroll-hint { display: flex; align-items: center; gap: 8px; padding: 0 20px; font-size: 12px; line-height: 20px; color: var(--muted); }
 .board-scroll-hint > span { color: var(--accent); font-size: 18px; }
+.riot-notice {max-width:920px;margin:12px auto;padding:0 14px;line-height:1.55;color:#a5b4cc;font-size:12px;overflow-wrap:anywhere}
+.riot-notice [lang=en] {margin-top:6px}
 .battlefield-container { width: calc(100% - 32px); max-width: 900px; margin-inline: auto; }
 .battlefield-scroll {
   container: arena / inline-size;

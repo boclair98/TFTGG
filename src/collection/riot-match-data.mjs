@@ -1,10 +1,36 @@
+import { PLATFORM_ROUTING } from '../integrations/riot-api.mjs';
+
 const MATCH_FIELDS = [
   'matchId', 'platform', 'routing', 'queueId', 'setNumber', 'gameVersion', 'gameType',
   'playedAt', 'gameCreatedAt', 'collectedAt', 'providerEndOfGameResult', 'participants',
 ];
 const PARTICIPANT_FIELDS = ['slot', 'placement', 'units'];
 const UNIT_FIELDS = ['characterId', 'starLevel', 'itemNames', 'itemIds'];
+const STRING_LIMITS = Object.entries({ matchId: 100, platform: 20, routing: 20, gameVersion: 200, gameType: 100 });
+const MAX_UNITS = 128;
+const MAX_ITEMS = 32;
+const MAX_ID_LENGTH = 160;
+// Same public fields as SourceData.java. Never clean an identifier in place:
+// the original spelling participates in snapshot and composition hashes.
+const PRIVATE_MARKER = new RegExp(
+  String.raw`RGAPI-|\bbearer\s|puuid|riotidgamename|riotidtagline|(?:api[_-]?key|token|authorization)\s*[:=]` +
+  String.raw`|(?<![a-z0-9])(?:${Object.keys(PLATFORM_ROUTING).join('|')})_\d+(?![a-z0-9])` +
+  String.raw`|(?<![a-z0-9_-])[a-z0-9_-]{78}(?![a-z0-9_-])`, 'i');
+const validId = id => id.length <= MAX_ID_LENGTH && /^[A-Za-z0-9_][A-Za-z0-9_+.'-]*$/.test(id) && !PRIVATE_MARKER.test(id);
+const validText = text => text.length && text === text.trim() && !/[\p{Cc}\p{Cf}\p{Cs}#@]/u.test(text) && !PRIVATE_MARKER.test(text);
+const FIRST_GAME = Date.UTC(2019, 0, 1);
+const LAST_GAME = Date.UTC(2100, 0, 1);
 export const STANDARD_RANKED_QUEUE_ID = 1100;
+
+// Identity comparisons only. The provider spelling stays in stored snapshots and hashes.
+export const canonicalMatchId = id => id.toUpperCase();
+
+export class MatchLimitError extends Error {
+  constructor(field) {
+    super(`${field} 값이 경기 적재 허용 범위를 벗어났습니다.`);
+    this.field = field;
+  }
+}
 
 function requireObject(value, label) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -47,10 +73,17 @@ function requireIsoTimestamp(value, label) {
   if (!Number.isFinite(date.getTime()) || date.toISOString() !== value) {
     throw new Error(`${label} 시각 형식이 올바르지 않습니다.`);
   }
+  return date.getTime();
+}
+
+function boundedSourceInteger(value, field, maximum) {
+  if (Number.isInteger(value) && (value < 1 || value > maximum)) throw new MatchLimitError(field);
+  return requireInteger(value, field === 'starLevel' ? '유닛 별 단계' : 'TFT 세트 번호', 1, maximum);
 }
 
 function fromEpochMilliseconds(value, label) {
-  requireInteger(value, label, Date.UTC(2019, 0, 1), Date.UTC(2100, 0, 1));
+  if (Number.isInteger(value) && (value < FIRST_GAME || value > LAST_GAME)) throw new MatchLimitError(label);
+  requireInteger(value, label, FIRST_GAME, LAST_GAME);
   return new Date(value).toISOString();
 }
 
@@ -58,6 +91,9 @@ function normalizeOptionalItems(unit, sourceField, kind) {
   if (!Object.hasOwn(unit, sourceField)) return null;
   const values = unit[sourceField];
   if (!Array.isArray(values)) throw new Error('유닛 아이템 목록 형식이 올바르지 않습니다.');
+  if (values.length > MAX_ITEMS || (kind === 'integer' && values.some(value => Number.isInteger(value) && value > Number.MAX_SAFE_INTEGER))) {
+    throw new MatchLimitError(sourceField);
+  }
   return values.map((value) => kind === 'string'
     ? requireString(value, '아이템 이름 ID')
     : requireInteger(value, '아이템 숫자 ID'));
@@ -81,7 +117,7 @@ export function normalizeTftMatch(payload, { platform, routing, now = new Date()
     platform: requireString(platform, '플랫폼'),
     routing: requireString(routing, '라우팅'),
     queueId: info.queue_id,
-    setNumber: requireInteger(info.tft_set_number, 'TFT 세트 번호', 1),
+    setNumber: boundedSourceInteger(info.tft_set_number, 'setNumber', 2_147_483_647),
     gameVersion: requireString(info.game_version, '게임 클라이언트 버전'),
     gameType: requireString(info.tft_game_type, 'TFT 게임 유형'),
     playedAt: fromEpochMilliseconds(info.game_datetime, 'game_datetime'),
@@ -89,12 +125,11 @@ export function normalizeTftMatch(payload, { platform, routing, now = new Date()
       ? fromEpochMilliseconds(info.gameCreation, 'gameCreation')
       : null,
     collectedAt: collectedDate.toISOString(),
-    providerEndOfGameResult: typeof info.endOfGameResult === 'string'
-      ? info.endOfGameResult
-      : null,
+    providerEndOfGameResult: info.endOfGameResult ?? null,
     participants: info.participants.map((participant, slot) => {
       requireObject(participant, '참가자');
       if (!Array.isArray(participant.units)) throw new Error('참가자 유닛 목록이 없습니다.');
+      if (participant.units.length > MAX_UNITS) throw new MatchLimitError('units');
       return {
         slot,
         placement: requireInteger(participant.placement, '참가자 최종 순위', 1, 8),
@@ -102,7 +137,7 @@ export function normalizeTftMatch(payload, { platform, routing, now = new Date()
           requireObject(unit, '유닛');
           return {
             characterId: requireString(unit.character_id, '유닛 ID'),
-            starLevel: requireInteger(unit.tier, '유닛 별 단계', 1),
+            starLevel: boundedSourceInteger(unit.tier, 'starLevel', 20),
             itemNames: normalizeOptionalItems(unit, 'itemNames', 'string'),
             itemIds: normalizeOptionalItems(unit, 'items', 'integer'),
           };
@@ -114,19 +149,34 @@ export function normalizeTftMatch(payload, { platform, routing, now = new Date()
   return match;
 }
 
-export function assertNormalizedMatch(match) {
+// Old schema-v1 snapshots may exceed the API bounds. Validate the entire stored
+// shape even then: only a structurally sound snapshot can be quarantined by ID.
+export function inspectStoredMatch(match) {
   requireFields(match, MATCH_FIELDS, '정규화 경기');
-  for (const key of ['matchId', 'platform', 'routing', 'gameVersion', 'gameType']) {
+  let violation = null;
+  for (const [key, maximum] of STRING_LIMITS) {
     requireString(match[key], key);
+    if (match[key].length > maximum) violation ??= key;
   }
   assertMatchPlatform(match.matchId, match.platform);
+  if (!validId(match.gameType)) violation ??= 'gameType';
+  if (!validText(match.gameVersion)) violation ??= 'gameVersion';
   if (match.queueId !== STANDARD_RANKED_QUEUE_ID) throw new Error('저장 데이터에는 표준 랭크 경기만 허용됩니다.');
   requireInteger(match.setNumber, 'TFT 세트 번호', 1);
-  for (const key of ['playedAt', 'collectedAt']) requireIsoTimestamp(match[key], key);
-  if (match.gameCreatedAt !== null) requireIsoTimestamp(match.gameCreatedAt, 'gameCreatedAt');
+  if (match.setNumber > 2_147_483_647) violation ??= 'setNumber';
+  const playedAt = requireIsoTimestamp(match.playedAt, 'playedAt');
+  const collectedAt = requireIsoTimestamp(match.collectedAt, 'collectedAt');
+  if (playedAt < FIRST_GAME || playedAt > LAST_GAME) violation ??= 'playedAt';
+  if (collectedAt < playedAt || collectedAt > LAST_GAME) violation ??= 'collectedAt';
+  if (match.gameCreatedAt !== null) {
+    const createdAt = requireIsoTimestamp(match.gameCreatedAt, 'gameCreatedAt');
+    if (createdAt < FIRST_GAME || createdAt > playedAt) violation ??= 'gameCreatedAt';
+  }
   if (match.providerEndOfGameResult !== null && typeof match.providerEndOfGameResult !== 'string') {
     throw new Error('공급자의 경기 종료 상태 형식이 올바르지 않습니다.');
   }
+  if (match.providerEndOfGameResult !== null && (match.providerEndOfGameResult.length > 200 ||
+      !validText(match.providerEndOfGameResult))) violation ??= 'providerEndOfGameResult';
   if (!Array.isArray(match.participants) || match.participants.length !== 8) {
     throw new Error('표준 랭크 경기에는 정확히 8명의 참가자가 필요합니다.');
   }
@@ -142,21 +192,33 @@ export function assertNormalizedMatch(match) {
     slots.add(participant.slot);
     placements.add(participant.placement);
     if (!Array.isArray(participant.units)) throw new Error('참가자 유닛 목록 형식이 올바르지 않습니다.');
+    if (participant.units.length > MAX_UNITS) violation ??= 'units';
     for (const unit of participant.units) {
       requireFields(unit, UNIT_FIELDS, '저장 유닛');
       requireString(unit.characterId, '유닛 ID');
+      if (!validId(unit.characterId)) violation ??= 'characterId';
       requireInteger(unit.starLevel, '유닛 별 단계', 1);
+      if (unit.starLevel > 20) violation ??= 'starLevel';
       for (const [field, kind] of [['itemNames', 'string'], ['itemIds', 'integer']]) {
         const values = unit[field];
         if (values === null) continue;
         if (!Array.isArray(values)) throw new Error('저장 아이템 목록 형식이 올바르지 않습니다.');
+        if (values.length > MAX_ITEMS) violation ??= field;
         for (const value of values) {
-          if (kind === 'string') requireString(value, '아이템 이름 ID');
-          else requireInteger(value, '아이템 숫자 ID');
+          if (kind === 'string') {
+            requireString(value, '아이템 이름 ID');
+            if (!validId(value)) violation ??= field;
+          } else requireInteger(value, '아이템 숫자 ID');
         }
       }
     }
   }
+  return violation;
+}
+
+export function assertNormalizedMatch(match) {
+  const violation = inspectStoredMatch(match);
+  if (violation) throw new MatchLimitError(violation);
   return match;
 }
 
@@ -168,30 +230,39 @@ function stableJson(value) {
   return JSON.stringify(value);
 }
 
-export function matchSnapshotIdentity(match) {
-  assertNormalizedMatch(match);
+export function inspectMatchSnapshot(match) {
+  const violation = inspectStoredMatch(match);
   const { collectedAt, ...snapshot } = match;
-  return stableJson(snapshot);
+  return { identity: stableJson(snapshot), violation };
+}
+
+export function matchSnapshotIdentity(match) {
+  return inspectMatchSnapshot(match).identity;
 }
 
 export function buildCompositionStatistics(matches) {
   if (!Array.isArray(matches)) throw new Error('집계할 경기 목록 형식이 올바르지 않습니다.');
   const uniqueMatches = new Map();
   for (const match of matches) {
-    assertNormalizedMatch(match);
-    const key = JSON.stringify([match.platform, match.routing, match.matchId]);
+    const violation = inspectStoredMatch(match);
+    const key = JSON.stringify([match.platform, match.routing, canonicalMatchId(match.matchId)]);
     const existing = uniqueMatches.get(key);
-    if (existing && matchSnapshotIdentity(existing) !== matchSnapshotIdentity(match)) {
+    if (existing && matchSnapshotIdentity(existing.match) !== matchSnapshotIdentity(match)) {
       throw new Error('같은 경기 ID의 내용이 충돌해 집계를 중단했습니다.');
     }
-    if (!existing) uniqueMatches.set(key, match);
+    if (!existing || existing.violation) uniqueMatches.set(key, { match, violation });
   }
   const groups = new Map();
   let totalBoards = 0;
   let excludedEmptyBoards = 0;
   let eligibleMatches = 0;
   let excludedUnverifiedResults = 0;
-  for (const match of uniqueMatches.values()) {
+  let excludedOutOfRange = 0;
+  for (const {match, violation} of uniqueMatches.values()) {
+    if (violation) {
+      excludedOutOfRange++;
+      continue;
+    }
     // This is a conservative acceptance policy, not an exhaustive provider enum.
     // Unknown and aborted results remain stored but do not contribute statistics.
     if (match.providerEndOfGameResult !== 'GameComplete') {
@@ -236,6 +307,7 @@ export function buildCompositionStatistics(matches) {
     queueId: STANDARD_RANKED_QUEUE_ID,
     totalMatches: uniqueMatches.size,
     eligibleMatches,
+    excludedOutOfRange,
     excludedUnverifiedResults,
     totalBoards,
     excludedEmptyBoards,

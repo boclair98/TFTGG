@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { matchKey, matchPlan, starterStages, type Match } from '../match-plan';
 import { name } from '../guide-index';
 import { Modal } from './Modal';
+import { StudyContent } from './StudyBoundary';
+import type { Access } from '../practice-access';
 
 const notesKey=matchKey+'.notes';
 type Note = {at:number; deck:string; rank:number; memo:string; recap:string};
@@ -14,7 +16,7 @@ function readNotes():Note[] {
     typeof n.recap==='string').slice(0,10);
 }
 
-export function MatchEnd({match,onClose,onEnd}:{match:Match;onClose:()=>void;onEnd:()=>void}) {
+export function MatchEnd({match,onClose,onEnd,access}:{match:Match;onClose:()=>void;onEnd:()=>void;access:Access}) {
   const [rank,setRank]=useState('');
   const [memo,setMemo]=useState('');
   const [failed,setFailed]=useState(false);
@@ -31,6 +33,7 @@ export function MatchEnd({match,onClose,onEnd}:{match:Match;onClose:()=>void;onE
     onEnd();
   }
   return <Modal title="이번 판을 마칠까요?" onClose={onClose}>
+    <StudyContent access={access}>
     <h3>{title} · {count}</h3>
     <p className="muted">구매·장비 체크와 직접 배치를 지우고 나르와 올라프부터 다시 시작해요.</p>
     <details className="match-note">
@@ -49,10 +52,17 @@ export function MatchEnd({match,onClose,onEnd}:{match:Match;onClose:()=>void;onE
     {failed && <p role="alert">복기를 저장하지 못했어요. 다시 시도하거나 ‘기록 안 함’을 선택하세요.</p>}
     <div className="button-row"><button className="button" onClick={onClose}>계속하기</button>
       <button className="button primary" onClick={finish}>{rank?'복기 저장하고 종료':'기록 지우고 종료'}</button></div>
+    </StudyContent>
   </Modal>;
 }
 
-export function MatchNotes({onClose}:{onClose:()=>void}) {
+export function MatchNotes({onClose,access}:{onClose:()=>void;access:Access}) {
+  return <Modal title="최근 복기" className="match-notes" onClose={onClose}>
+    <StudyContent access={access}><RecentNotes/></StudyContent>
+  </Modal>;
+}
+
+function RecentNotes() {
   const [notes,setNotes]=useState(()=>{
     try { return readNotes(); } catch { return null; }
   });
@@ -65,7 +75,7 @@ export function MatchNotes({onClose}:{onClose:()=>void}) {
       setFailed(false);
     } catch { setFailed(true); }
   }
-  return <Modal title="최근 복기" className="match-notes" onClose={onClose}>
+  return <>
     {!notes && <p role="alert">이 기기의 복기를 읽을 수 없어요.</p>}
     {notes?.length===0 && <p>한 판 종료 시 ‘이번 판 복기 남기기’에서 순위를 선택하세요.</p>}
     {failed && <p role="alert">복기를 삭제하지 못했어요.</p>}
@@ -76,5 +86,5 @@ export function MatchNotes({onClose}:{onClose:()=>void}) {
       {n.memo && <p>{n.memo}</p>}
       <button className="button compact" onClick={()=>remove(n.at)}>복기 삭제</button>
     </article>)}
-  </Modal>;
+  </>;
 }

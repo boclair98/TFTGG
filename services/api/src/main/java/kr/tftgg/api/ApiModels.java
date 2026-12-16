@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 public final class ApiModels {
     private ApiModels() {}
@@ -13,7 +14,8 @@ public final class ApiModels {
     public record Session(String token, String workspaceId) {}
     public record ApiError(String code, String message, Map<String, Object> details) {}
     public record PageResult<T>(List<T> items, int page, int size, long totalElements, int totalPages) {}
-    public record Capabilities(boolean synergyRules, boolean gamePlannerCodes) {}
+    public record Capabilities(@JsonProperty(required=true) boolean synergyRules,
+        @JsonProperty(required=true) boolean gamePlannerCodes) {}
     public record Champion(@NotBlank @Size(max=160) String id, @NotBlank @Size(max=200) String name,
         @Min(0) Integer cost, @Size(max=2048) String imageUrl) {}
     public record Item(@NotBlank @Size(max=160) String id, @NotBlank @Size(max=200) String name,
@@ -22,7 +24,7 @@ public final class ApiModels {
         @Size(max=2048) String imageUrl, @Size(max=20000) String description) {}
     public record Catalog(@NotBlank @Size(max=160) String releaseId, @Min(1) int setNumber,
         @NotBlank @Size(max=80) String bundleVersion, @NotBlank @Size(max=20) String locale,
-        @NotBlank @Size(max=200) String source, @NotNull Instant fetchedAt,
+        @NotBlank @Size(max=200) String source, @NotNull @JsonDeserialize(using=JsonData.UtcInstant.class) Instant fetchedAt,
         @NotEmpty @Size(max=2000) List<@NotNull @Valid Champion> champions,
         @NotEmpty @Size(max=5000) List<@NotNull @Valid Item> items,
         @NotNull @Size(max=2000) List<@NotNull @Valid Item> traits,
@@ -44,22 +46,24 @@ public final class ApiModels {
     public record Deck(String name, String notes, String releaseId, List<DeckUnit> units,
         String id, long revision, Instant createdAt, Instant updatedAt) {}
     public record ShareReceipt(String shareId, String shareCode) {}
-    public record MatchUnit(@JsonProperty(required=true) @NotBlank @Size(max=160) String characterId,
-        @JsonProperty(required=true) @Min(1) @Max(20) int starLevel,
-        @JsonProperty(required=true) @Size(max=32) List<@NotBlank @Size(max=160) String> itemNames,
-        @JsonProperty(required=true) @Size(max=32) List<@NotNull @Min(0) Long> itemIds) {}
+    static final int MAX_OBSERVED_UNITS=128, MAX_OBSERVED_STAR=20, MAX_OBSERVED_ITEMS=32, MAX_OBSERVED_ID_LENGTH=160;
+    static final long MAX_NUMERIC_ITEM_ID=9_007_199_254_740_991L; // Collector's Number.MAX_SAFE_INTEGER
+    public record MatchUnit(@JsonProperty(required=true) @NotBlank @Size(max=MAX_OBSERVED_ID_LENGTH) String characterId,
+        @JsonProperty(required=true) @Min(1) @Max(MAX_OBSERVED_STAR) int starLevel,
+        @JsonProperty(required=true) @Size(max=MAX_OBSERVED_ITEMS) List<@NotBlank @Size(max=MAX_OBSERVED_ID_LENGTH) String> itemNames,
+        @JsonProperty(required=true) @Size(max=MAX_OBSERVED_ITEMS) List<@NotNull @Min(0) @Max(MAX_NUMERIC_ITEM_ID) Long> itemIds) {}
     public record MatchParticipant(@JsonProperty(required=true) @Min(0) @Max(7) int slot,
         @JsonProperty(required=true) @Min(1) @Max(8) int placement,
-        @JsonProperty(required=true) @NotNull @Size(max=128) List<@NotNull @Valid MatchUnit> units) {}
+        @JsonProperty(required=true) @NotNull @Size(max=MAX_OBSERVED_UNITS) List<@NotNull @Valid MatchUnit> units) {}
     public record SanitizedMatch(@JsonProperty(required=true) @NotBlank @Size(max=100) String matchId,
         @JsonProperty(required=true) @NotBlank @Size(max=20) String platform,
         @JsonProperty(required=true) @NotBlank @Size(max=20) String routing,
         @JsonProperty(required=true) int queueId, @JsonProperty(required=true) @Min(1) int setNumber,
         @JsonProperty(required=true) @NotBlank @Size(max=200) String gameVersion,
         @JsonProperty(required=true) @NotBlank @Size(max=100) String gameType,
-        @JsonProperty(required=true) @NotNull Instant playedAt,
-        @JsonProperty(required=true) Instant gameCreatedAt,
-        @JsonProperty(required=true) @NotNull Instant collectedAt,
+        @JsonProperty(required=true) @NotNull @JsonDeserialize(using=JsonData.UtcInstant.class) Instant playedAt,
+        @JsonProperty(required=true) @JsonDeserialize(using=JsonData.UtcInstant.class) Instant gameCreatedAt,
+        @JsonProperty(required=true) @NotNull @JsonDeserialize(using=JsonData.UtcInstant.class) Instant collectedAt,
         @JsonProperty(required=true) @Size(max=200) String providerEndOfGameResult,
         @JsonProperty(required=true) @NotNull @Size(min=8,max=8) List<@NotNull @Valid MatchParticipant> participants) {}
     public record MatchBatch(@Min(1) @Max(1) int schemaVersion,

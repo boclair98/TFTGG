@@ -1,0 +1,113 @@
+.level-entry {margin-top:12px;width:100%}
+.modal.level-guide[open] {
+  width:min(1040px,calc(100vw - 28px)); background:linear-gradient(145deg,#182843,#0d1627 60%);
+  padding:clamp(14px,2.2vw,26px); border-color:#465e82; text-align:left; overflow-wrap:anywhere;
+}
+.level-guide .modal-header {margin-bottom:4px}
+.level-caption,.level-actions header,.level-formation header {display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+.level-caption strong {font-size:17px;color:#b7cfff}
+.level-caption span,.level-unit small,.level-guide .level-hint {font-size:13px;color:#abbaD3}
+.level-caption span {margin-right:auto}
+.level-caption span b {color:var(--ice);font-size:14px}
+.level-guide .level-caption select {width:auto;max-width:100%;background:#101d35;color:#c2cff4;padding:5px 9px;font-size:14px;min-height:34px;border:1px solid #344e77;border-radius:9px;cursor:pointer}
+.level-rail {display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin:16px 0}
+.level-rail button {
+  border-radius:10px;min-height:44px;outline-offset:2px;font-weight:700;background:#172642;
+  color:#c4d3e9;border:1px solid #344866;font-size:16px;padding:4px;transition:background .16s ease;
+}
+.level-rail button:hover,.level-tasks button:hover {background:#273e65}
+.level-rail button[aria-pressed=true] {color:white;background:linear-gradient(135deg,#345de1,#6342be);border-color:#abbaff;box-shadow:0 3px 16px #513fe24a}
+.level-columns {display:grid;grid-template-columns:1fr 1.32fr;grid-template-rows:auto 1fr;align-items:start;gap:10px 24px}
+.level-columns>* {min-width:0}
+.level-formation {grid-area:1 / 2 / 3 / 3}
+.level-formation header,.level-actions header {min-height:36px}
+.level-formation header {margin-bottom:9px}
+.level-formation header button {display:flex;align-items:center;gap:6px;color:#c4d9ff;border:1px solid #425a7f;padding:6px 10px;background:#142542;border-radius:8px;font-size:14px}
+.level-formation header button[aria-pressed=true] {color:var(--star);border-color:#dbab57}
+.level-formation header button:hover {background:#274269}
+.level-arena {background:radial-gradient(ellipse at 45% 0%,#243e67,#0a1324 85%);border:1px solid #344461;border-radius:16px;padding:10px}
+.level-swaps,.level-swaps>span {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.level-swaps {margin-top:8px;font-weight:650;font-size:14px;justify-content:center}
+.level-swaps>span {padding:4px 9px;background:#1e304c;border-radius:8px}
+.level-swaps .portrait {width:26px;height:26px;border-radius:6px}
+.level-swaps svg {color:var(--star)}
+.level-swaps [title] .portrait {width:20px;height:20px;vertical-align:middle;border:1px solid var(--star)}
+@media(prefers-reduced-motion:no-preference) {
+  .level-swaps>span>.portrait:first-child {animation:level-out .5s ease both}
+  .level-swaps>span>.portrait:last-child {animation:level-in .5s ease both}
+  @keyframes level-out {to {opacity:.7;filter:saturate(.5);transform:scale(.9)}}
+  @keyframes level-in {from {transform:translateX(-8px) scale(.78);opacity:.25} 65% {filter:brightness(1.55);transform:scale(1.15)}}
+}
+.level-guide .level-arena .battlefield {--gap:3px;--hex:min(74px,calc((100cqi - var(--gap) * 6.5 - 2px) / 7.5))}
+.level-unit,.level-move {display:flex;align-items:center;gap:10px}
+.level-unit {margin-top:12px;overflow:hidden;background:#182840;border-radius:12px;font-size:14px}
+.level-unit>.portrait {flex:0 0 26%;align-self:stretch;height:auto;border-radius:0;mask-image:linear-gradient(to right,black 62%,transparent)}
+.level-unit>.portrait img {object-position:70% center}
+.level-unit>div {padding:12px 12px 12px 0}
+.level-unit strong,.level-more b {color:var(--ice)}
+.level-unit p,.level-actions p,.level-notes p {line-height:1.56;color:#d8e4f7;margin:3px 0}
+.level-guide .level-gold,.level-actions header b {color:var(--star)}
+.level-actions,.level-more {display:grid;grid-template-columns:minmax(0,1fr);gap:9px;font-size:14px}
+.level-actions h3 {font-size:18px}
+.level-more details {border-top:1px solid #344562;padding-top:4px}
+.level-more summary {cursor:pointer;padding:7px 0;font-weight:600;color:#cbd7f6}
+.level-more details p {padding-bottom:6px}
+.level-tasks {display:grid;gap:8px;list-style:none;margin:0;padding:0}
+.level-tasks button {
+  display:flex;align-items:center;width:100%;gap:10px;min-height:57px;border:1px solid #3b5275;
+  border-radius:12px;padding:10px 12px;background:#162842;color:#eaf1ff;text-align:left;line-height:1.4;
+  font-size:17px;font-weight:700;word-break:keep-all;transition:background .18s,border-color .18s;
+}
+.level-tasks button[aria-current] {border-color:#76baff;background:linear-gradient(115deg,#194983,#392c75);box-shadow:0 2px 14px #358aff26}
+.level-number {display:grid;flex:none;place-items:center;border:1px solid #4e6c99;background:#192e4c;width:26px;height:26px;border-radius:50%;font-size:14px}
+[aria-current]>.level-number {background:#c4e4ff;color:#17325c;border-color:#d8efff}
+.level-tasks [aria-pressed=true] {background:#132a35;color:#9fc8cc;border-color:#2c5860}
+[aria-pressed=true]>.level-number {color:#112e35;background:var(--ice)}
+.level-icons {display:flex;flex:none}
+.level-icons:empty {display:none}
+.level-icons .portrait,.level-move .portrait {width:34px;height:34px;flex:none;border-radius:8px}
+.level-icons .portrait+.portrait {margin-left:-7px}
+.level-price {margin-left:auto;flex:none;color:var(--star);font-size:14px}
+.level-next {margin-top:4px}
+.level-rail small {display:block;font-size:13px;font-weight:500;line-height:1.4;margin-top:2px}
+.level-rail[data-timed=true] button {min-height:50px}
+.round-nav {display:flex;gap:8px}
+.round-nav .level-next {margin:0;flex:1}
+.level-actions .round-tip {color:#bcd0ee;margin:0}
+.level-actions .build-opening-sub {font-size:13px;word-break:keep-all;color:#bccfea;margin:0}
+.build-gates summary {color:var(--star);cursor:pointer;padding:3px 0;word-break:keep-all}
+.round-budget {border-top:1px solid #344562;padding:6px 0}
+.round-budget summary {cursor:pointer;padding:5px 0;color:var(--ice);font-weight:600}
+.round-budget>div {display:flex;gap:8px;margin:6px 0}
+.round-budget label {display:grid;flex:1;min-width:0;gap:4px;font-size:13px}
+.round-budget input {width:100%;min-width:0;background:#0e1a2e;border:1px solid #43587c;border-radius:6px;color:inherit;padding:6px}
+.round-budget small {color:#acbfdb;line-height:1.5}
+.level-tip {background:#282449;border-left:3px solid #b297ff;border-radius:0 10px 10px 0;padding:12px}
+@media(max-width:820px) {
+  .level-columns {grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:10px}
+  .level-formation {grid-area:auto}
+  .level-formation header {margin-bottom:4px}
+  .level-actions header {min-height:0}
+  .level-tasks button {padding:6px 9px;font-size:15px;min-height:46px}
+  .level-tasks {gap:5px}
+  .level-icons .portrait {width:30px;height:30px}
+  .level-actions {gap:6px}
+  .level-next {margin:0}
+  .level-rail {position:sticky;top:-1px;z-index:4;padding:6px 0;background:#111e32;margin:8px 0;gap:3px}
+  .level-rail button {font-size:14px;min-height:40px;border-radius:7px}
+  .level-arena {padding:5px}
+  .level-guide .level-arena .battlefield {--gap:1.5px}
+  .level-unit>.portrait {flex-basis:22%}
+  .level-unit>div {padding-block:9px}
+}
+@media(max-width:430px) {
+  .modal.level-guide[open] {width:calc(100vw - 12px);max-height:calc(100dvh - 12px);padding:12px}
+  .level-caption {column-gap:7px}
+  .level-caption strong {font-size:15px}
+  .level-caption span {font-size:12px}
+  .level-guide .level-caption select {font-size:13px;min-height:30px;padding:3px 5px}
+  .level-rail button {min-height:36px;padding:0}
+  .level-rail small {font-size:11px}
+  .level-rail[data-timed=true] button {min-height:44px}
+  .level-rail {gap:2px;margin:4px 0}
+}

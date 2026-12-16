@@ -5,6 +5,9 @@
   gap:12px;
 }
 .trial-label {margin-left:auto;color:var(--star);font-size:14px;font-weight:650}
+.trial-study {display:flex;gap:6px;margin-left:auto}
+.trial-study .button {font-size:13px;padding:6px}
+@media(max-width:440px) {.trial-header:has(.trial-study) .set-pill {display:none}}
 .trial-footer {max-width:1200px;margin:auto;padding:12px 24px;display:flex;align-items:center;gap:6px;justify-content:space-between;color:var(--muted);font-size:12px}
 .trial-footer .button {flex:none;font-size:13px;background:none}
 .app-shell:has(.match-page) .trial-footer {justify-content:center;color:#8999b1}

@@ -1,7 +1,7 @@
 import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises';
 import { dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { assertNormalizedMatch } from './riot-match-data.mjs';
+import { canonicalMatchId, inspectStoredMatch } from './riot-match-data.mjs';
 
 const DATASET_FIELDS = ['schemaVersion', 'platform', 'routing', 'matches', 'excludedMatchIds'];
 
@@ -24,20 +24,23 @@ export function assertDataset(dataset, { platform, routing } = {}) {
   }
   const matchIds = new Set();
   for (const match of dataset.matches) {
-    assertNormalizedMatch(match);
+    // Schema-v1 files may contain a legacy snapshot beyond today's upload
+    // limits. Keep the original; aggregation and sync exclude it separately.
+    inspectStoredMatch(match);
     if (match.platform !== dataset.platform || match.routing !== dataset.routing) {
       throw new Error('데이터셋에 다른 지역의 경기가 포함됐습니다.');
     }
-    if (matchIds.has(match.matchId)) throw new Error('데이터셋의 경기 ID가 중복됐습니다.');
-    matchIds.add(match.matchId);
+    const id = canonicalMatchId(match.matchId);
+    if (matchIds.has(id)) throw new Error('데이터셋의 경기 ID가 중복됐습니다.');
+    matchIds.add(id);
   }
   const excluded = new Set();
   for (const id of dataset.excludedMatchIds) {
     if (typeof id !== 'string' || !id.trim() || /[\r\n\u0000]/.test(id)
-      || excluded.has(id) || matchIds.has(id)) {
+      || excluded.has(canonicalMatchId(id)) || matchIds.has(canonicalMatchId(id))) {
       throw new Error('제외 경기 ID 목록이 중복되거나 저장 경기와 충돌합니다.');
     }
-    excluded.add(id);
+    excluded.add(canonicalMatchId(id));
   }
   return dataset;
 }
@@ -58,13 +61,17 @@ export async function loadDataset(filePath, { platform, routing } = {}) {
 
 export async function saveDatasetAtomic(filePath, dataset) {
   assertDataset(dataset);
+  await writeJsonAtomic(filePath,dataset);
+}
+
+export async function writeJsonAtomic(filePath, data) {
   const parentDirectory = dirname(filePath);
   await mkdir(parentDirectory, { recursive: true });
   const temporaryPath = join(parentDirectory, `.${basename(filePath)}.${randomUUID()}.tmp`);
   let handle;
   try {
     handle = await open(temporaryPath, 'wx', 0o600);
-    await handle.writeFile(`${JSON.stringify(dataset, null, 2)}\n`, 'utf8');
+    await handle.writeFile(`${JSON.stringify(data, null, 2)}\n`, 'utf8');
     await handle.sync();
     await handle.close();
     handle = undefined;

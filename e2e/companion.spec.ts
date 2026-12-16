@@ -2,6 +2,49 @@ import { test, expect, _electron as electron } from '@playwright/test';
 import path from 'node:path';
 import { mkdir } from 'node:fs/promises';
 
+test('게임으로 가려진 삭제 확인은 연결 주소가 바뀌면 다른 서버 초안을 지울 수 없다',async({page})=>{
+  await page.addInitScript(()=>{
+    let origin='http://127.0.0.1:8080';
+    const removed=new Set<string>();
+    window.tftgg={
+      getPracticeStatus:async()=>({state:sessionStorage.getItem('test-access')||'not_detected'}),
+      getSettings:async()=>({apiBaseUrl:origin}),
+      setSettings:async({apiBaseUrl}:{apiBaseUrl:string})=>{origin=apiBaseUrl;},
+      getAppInfo:async()=>({version:'test'}),
+      api:async()=>({ok:false,status:503,data:{}}),
+      getDraft:async({apiBaseUrl}:{apiBaseUrl:string})=>removed.has(apiBaseUrl)?null:{
+        savedAt:new Date().toISOString(),deck:{name:apiBaseUrl,releaseId:'test',notes:'',units:[]}
+      },
+      clearDraft:async({apiBaseUrl}:{apiBaseUrl:string})=>{removed.add(apiBaseUrl);},
+    } as any;
+  });
+  const status=(value:string)=>page.evaluate(state=>{
+    sessionStorage.setItem('test-access',state);
+    window.dispatchEvent(new Event('focus'));
+  },value);
+  const click=(name:string)=>page.getByRole('button',{name,exact:true}).click();
+  await page.goto('/');
+  await click('초안 버리기');
+  const confirm=page.getByRole('dialog',{name:'이 기기 초안을 지울까요?'});
+  await expect(confirm).toBeVisible();
+  await status('game_running');
+  await expect(confirm).toBeHidden();
+  await click('설정');
+  await page.locator('.settings-disclosure summary').first().click();
+  const url=page.getByLabel('TFTGG API 주소');
+  await expect(url).toHaveValue('http://127.0.0.1:8080');
+  await url.fill('http://127.0.0.1:8081');
+  await click('주소 저장·다시 연결');
+  await expect(page.getByText('연결 주소를 저장했어요.')).toBeVisible();
+  await status('not_detected');
+  await click('메타 덱');
+  await expect(page.getByRole('button',{name:'초안 복구'})).toBeVisible();
+  await expect(confirm).toBeHidden();
+  expect(await page.evaluate(()=>Promise.all([8080,8081].map(async port=>
+    (await window.tftgg!.getDraft({apiBaseUrl:`http://127.0.0.1:${port}`}))?.deck.name
+  )))).toEqual(['http://127.0.0.1:8080','http://127.0.0.1:8081']);
+});
+
 test('Windows 기기 초안 복구와 지정한 정적 공략의 자동 열기', async () => {
   test.setTimeout(240_000);
   await mkdir('.local/ui-checks', { recursive: true });
@@ -78,6 +121,9 @@ test('Windows 기기 초안 복구와 지정한 정적 공략의 자동 열기',
     await expect(enable).toBeChecked();
     await expect.poll(() => app.evaluate(() => (globalThis as any).tftggTestPresence.reads)).toBeGreaterThan(readsBeforeEnable);
     await setup.getByRole('button', { name: '닫기', exact: true }).click();
+    await page.getByRole('button',{name:'가져오기',exact:true}).click();
+    const input=page.getByRole('textbox',{name:'가져올 덱 JSON'});
+    await input.fill('이어 쓸 미완성 입력');
     const opened = app.waitForEvent('window', { timeout: 16_000 });
     await app.evaluate(() => { (globalThis as any).tftggTestPresence.detected = true; });
     const guide = await opened;
@@ -87,6 +133,13 @@ test('Windows 기기 초안 복구와 지정한 정적 공략의 자동 열기',
     const guideWindow = await app.browserWindow(guide);
     await expect.poll(() => guideWindow.evaluate(window => window.isVisible()), { timeout: 15_000 }).toBe(true);
     expect(await guideWindow.evaluate(window => window.isFocused())).toBe(false);
+    const top=guide.getByRole('button',{name:/항상 위/});
+    await top.click();
+    await expect(top).toHaveAttribute('aria-pressed','false');
+    expect(await guideWindow.evaluate(window=>window.isAlwaysOnTop())).toBe(false);
+    await top.click();
+    await expect(top).toHaveAttribute('aria-pressed','true');
+    expect(await guideWindow.evaluate(window=>window.isAlwaysOnTop())).toBe(true);
     expect(await guide.evaluate(async () => (window as any).tftgg.getPracticeStatus().then(() => false, () => true))).toBe(true);
     await guide.evaluate(async () => { await document.fonts.ready; });
     await guide.screenshot({ path: '.local/ui-checks/pinned-guide.png' });
@@ -95,16 +148,27 @@ test('Windows 기기 초안 복구와 지정한 정적 공략의 자동 열기',
     await expect.poll(() => app.evaluate(() => (globalThis as any).tftggTestPresence.reads), { timeout: 10_000 }).toBeGreaterThan(reads);
     expect(app.windows()).toHaveLength(1);
 
-    await test.step('게임 실행 신호 중에는 보유 기물 기반 연습만 멈춤', async () => {
+    await test.step('게임 실행 중에는 팀 빌더와 보유 기물 연습을 가리고 종료 후 입력을 복원한다', async () => {
+      await expect(page.getByRole('heading',{name:'게임을 종료하면 열려요.'})).toBeVisible();
+      await expect(page.getByRole('textbox',{name:'덱 이름',exact:true})).toBeHidden();
+      await expect(input).toBeHidden();
       await page.locator('.extra-navigation summary').click();
       await page.getByRole('button', { name: '덱 탐색', exact: true }).click();
+      await expect(input).toBeHidden();
+      await expect(page.getByRole('button',{name:'공유 덱 열기'})).toBeDisabled();
       await page.getByRole('button', { name: '내 기물로 덱 연습', exact: true }).click();
       await expect(page.getByText('TFT 클라이언트 실행 중', { exact: true })).toBeVisible();
       await expect(page.getByRole('searchbox', { name: '연습 기물 검색' })).not.toBeVisible();
       await app.evaluate(() => { (globalThis as any).tftggTestPresence.detected = false; });
       await expect(page.getByRole('searchbox', { name: '연습 기물 검색' })).toBeEnabled({ timeout: 10_000 });
+      await expect(input).toBeHidden();
       await expect(page.getByRole('region', { name: '내 기물', exact: true })).toContainText('1개');
       await page.getByRole('button', { name: '팀 빌더', exact: true }).click();
+      await expect(input).toBeVisible();
+      await expect(input).toHaveValue('이어 쓸 미완성 입력');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('textbox',{name:'덱 이름',exact:true})).toHaveValue(draftTitle);
+      await expect(page.locator('.hex-cell.occupied')).toHaveCount(1);
     });
 
     await page.getByRole('button', { name: '게임 준비', exact: true }).click();

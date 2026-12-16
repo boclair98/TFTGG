@@ -1,4 +1,4 @@
-import { normalizeTftMatch } from './riot-match-data.mjs';
+import { canonicalMatchId, MatchLimitError, normalizeTftMatch } from './riot-match-data.mjs';
 
 function boundedInteger(value, name, maximum) {
   if (!Number.isInteger(value) || value < 1 || value > maximum) {
@@ -6,10 +6,24 @@ function boundedInteger(value, name, maximum) {
   }
 }
 
+// Join only within the raw response lifetime. A league snapshot proves
+// membership at collection, not tier at game time or for every opponent.
+function learningGroup(match, participants, challengers) {
+  if (!challengers.size || match.providerEndOfGameResult !== 'GameComplete' || match.gameType !== 'standard') return;
+  const ids = participants.map(p => p.puuid);
+  if (ids.some(id => typeof id !== 'string' || !id.trim()) || new Set(ids).size !== 8) return;
+  const rosters = match.participants.flatMap(({slot,placement,units}) => {
+    if (placement > 4 || !challengers.has(ids[slot]) || units.length < 6 || units.length > 10) return [];
+    const roster = units.map(u=>u.characterId).sort();
+    return new Set(roster).size === roster.length ? [roster] : [];
+  });
+  if (rosters.length) return { setNumber:match.setNumber, gameVersion:match.gameVersion, rosters };
+}
+
 /** One bounded local ingestion batch. Does not claim exhaustive coverage. */
 export async function collectRiotMatches({
   client, dataset, maxPlayers = 3, matchesPerPlayer = 5,
-  maxNewMatches = 15, start = 0, gameName = '', tagLine = '', now = () => new Date(),
+  maxNewMatches = 15, start = 0, gameName = '', tagLine = '', now = () => new Date(), learning = false,
 }) {
   boundedInteger(maxPlayers, '플레이어', 200);
   boundedInteger(matchesPerPlayer, '플레이어별 경기', 100);
@@ -20,10 +34,12 @@ export async function collectRiotMatches({
   const counters = {
     seedPlayers: 0, discoveredMatchIds: 0, newMatches: 0,
     skippedExisting: 0, excludedOtherQueues: 0, excludedOtherPlatforms: 0, unavailableMatches: 0,
+    excludedOutOfRange: 0,
   };
-  const knownMatches = new Set(dataset.matches.map((match) => match.matchId));
-  const excludedMatches = new Set(dataset.excludedMatchIds);
+  const knownMatches = new Set(dataset.matches.map(match => canonicalMatchId(match.matchId)));
+  const excludedMatches = new Set(dataset.excludedMatchIds.map(canonicalMatchId));
   const discovered = new Set();
+  const challengers = new Set(), learningGroups = [];
   let stopReason = null;
 
   try {
@@ -37,6 +53,7 @@ export async function collectRiotMatches({
       seeds = [...league.entries]
         .sort((a, b) => (b.leaguePoints ?? 0) - (a.leaguePoints ?? 0))
         .map((entry) => entry.puuid);
+      if (learning) for (const id of seeds) if (typeof id === 'string' && id.trim()) challengers.add(id);
     }
     seeds = [...new Set(seeds.filter((id) => typeof id === 'string' && id.length > 0))].slice(0, maxPlayers);
     if (!seeds.length) throw new Error('수집할 플레이어 식별자를 제공받지 못했습니다.');
@@ -48,15 +65,16 @@ export async function collectRiotMatches({
       }
       counters.seedPlayers++;
       for (const matchId of ids) {
-        if (discovered.has(matchId)) continue;
-        discovered.add(matchId);
+        const id = canonicalMatchId(matchId);
+        if (discovered.has(id)) continue;
+        discovered.add(id);
         counters.discoveredMatchIds++;
-        if (knownMatches.has(matchId) || excludedMatches.has(matchId)) {
+        if (knownMatches.has(id) || excludedMatches.has(id)) {
           counters.skippedExisting++;
           continue;
         }
         if (matchId.split('_')[0].toLowerCase() !== dataset.platform.toLowerCase()) {
-          excludedMatches.add(matchId);
+          excludedMatches.add(id);
           dataset.excludedMatchIds.push(matchId);
           counters.excludedOtherPlatforms++;
           continue;
@@ -71,22 +89,36 @@ export async function collectRiotMatches({
           }
           throw error;
         }
-        if (payload?.metadata?.match_id !== matchId) {
+        if (typeof payload?.metadata?.match_id !== 'string' || canonicalMatchId(payload.metadata.match_id) !== id) {
           throw new Error('요청한 경기와 응답의 식별자가 일치하지 않습니다.');
         }
         const queueId = payload.info?.queue_id ?? payload.info?.queueId;
         if (!Number.isInteger(queueId)) throw new Error('경기 큐를 확인할 수 없습니다.');
         if (queueId !== 1100) {
-          excludedMatches.add(matchId);
+          excludedMatches.add(id);
           dataset.excludedMatchIds.push(matchId);
           counters.excludedOtherQueues++;
           continue;
         }
-        const match = normalizeTftMatch(payload, {
-          platform: dataset.platform, routing: dataset.routing, now: now(),
-        });
+        let match;
+        try {
+          match = normalizeTftMatch(payload, {
+            platform: dataset.platform, routing: dataset.routing, now: now(),
+          });
+        } catch (error) {
+          if (!(error instanceof MatchLimitError)) throw error;
+          // A bad local clock can be corrected on the next run.
+          if (error.field !== 'collectedAt') {
+            excludedMatches.add(id);
+            dataset.excludedMatchIds.push(matchId);
+          }
+          counters.excludedOutOfRange++;
+          continue;
+        }
+        const group = learningGroup(match,payload.info.participants,challengers);
+        if (group) learningGroups.push(group);
         dataset.matches.push(match);
-        knownMatches.add(matchId);
+        knownMatches.add(id);
         counters.newMatches++;
         if (counters.newMatches >= maxNewMatches) break outer;
       }
@@ -103,6 +135,7 @@ export async function collectRiotMatches({
 
   return {
     dataset,
+    learningGroups,
     report: {
       status: stopReason ? 'partial' : 'finished_batch',
       seedType: gameName && tagLine ? 'specified_riot_id' : 'challenger_league_seed',

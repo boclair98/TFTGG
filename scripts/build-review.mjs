@@ -53,7 +53,7 @@ const js = script
   .replace(art,inline)
   .replace(/<\/script/gi,'<\\/script');
 const revision = trial ? version+'-'+createHash('sha256').update(script).update(styles).digest('hex').slice(0,8) : version;
-const title = trial ? '한 판 가이드 · 맞춤 추천' : '모의 경기로 덱 찾기';
+const title = trial ? 'AI 덱 추천 · 라운드 공략' : '모의 경기로 덱 찾기';
 const license = readFileSync(resolve(root,'public/fonts/OFL.txt'),'utf8').replaceAll('<','&lt;');
 const page = `<!doctype html><html lang="ko"${trial?` data-build="${revision}"`:''}><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">`
   + '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; font-src data:; connect-src \'none\'">'

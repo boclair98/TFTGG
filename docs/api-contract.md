@@ -84,22 +84,27 @@ Deck = DeckInput + {id:string,revision:number,createdAt:string,updatedAt:string}
 - `POST /api/internal/catalog` → 위 카탈로그 형태. `{releaseId,setNumber,bundleVersion,locale,source,fetchedAt,champions,items,traits,augments,capabilities}`. 키·식별정보 없음. 응답 `{releaseId,champions,items,traits,augments}`(각 항목 수).
 - `POST /api/internal/matches` → 기존 `.data/riot/{platform}/matches.json` 스키마 `{schemaVersion:1,platform,routing,matches:[...],excludedMatchIds:[...]}`. 입력은 명시 필드만 허용하고 실제 PUUID·이름·키를 포함하지 않습니다. 응답 `{inserted:number,duplicates:number,boards:number,groups:number}`.
 - 같은 플랫폼·경기 ID는 멱등 저장합니다. 수집 시각만 다른 동일 스냅샷은 중복이고 다른 본문은 충돌 409입니다. 수집/집계는 같은 DB 트랜잭션 안에서 유지합니다. 개인 덱 저장과 내부 적재 권한은 분리합니다.
-- 수집 파일 전체를 한 요청에 싣지 않습니다. 적재 도구는 최대 100경기·2MiB를 배치 목표로 사용하며 이를 넘는 단일 경기는 서버 한도 8MiB까지 독립 배치로 보냅니다. 409/SNAPSHOT_CONFLICT 본문 불일치만 개별 경기까지 분리해 `.data/api-sync`에 격리합니다. 다른 정상 경기는 계속 진행하며 본문을 덮어쓰지 않습니다. 일시적 락 충돌은 영구 격리하지 않고 다음 실행을 기다립니다. 같은 충돌 스냅샷은 운영자가 원본과 DB를 비교해 해결하기 전까지 재전송하지 않습니다.
+- 수집 파일 전체를 한 요청에 싣지 않습니다. 적재 도구는 100경기·2MiB를 배치 목표로 사용하며 이를 넘는 단일 경기는 서버 한도 8MiB까지 독립 배치로 보냅니다. 지역·스키마·중복 키를 먼저 확인하고 개별 크기·필드 한도 위반은 원본을 보존한 채 `.data/api-sync`에 사유와 지문을 남깁니다.
+- `400 INVALID_INPUT` 중 개별 경기 검증 오류는 `details.fields`에 `matches[0]` 또는 하위 경로를 반환합니다. 인덱스는 해당 요청의 0번부터 시작하며 요청값과 식별자를 노출하지 않습니다. 봉투 전체의 라우팅 오류에는 경기 인덱스를 붙이지 않습니다.
+- `409 SNAPSHOT_CONFLICT`, `413`, 단건 오류가 의심되는 `400`은 배치를 나눠 다시 확인합니다. 경기 경로가 없는 `INVALID_INPUT`과 프록시의 일반 413은 같은 배치 안에 성공한 경기가 있어야 격리합니다. 인증·연결·일시적 락 충돌 등 다른 오류는 다음 실행에서 다시 시도합니다. [서버 검증 및 복구](server-quality.md)
 
 Spring Boot/PostgreSQL 서버는 서비스·DTO·저장소 경계를 유지합니다. DB 마이그레이션과 유일·참조 제약을 둡니다. 새 기기 작업공간은 복구 계정이 아니며 토큰을 잃으면 원래 비공개 덱 편집권을 복구한다고 약속하지 않습니다. 공개 서비스에서는 승인된 로그인과 복구 흐름이 추가될 수 있습니다.
 
 ## 데스크톱 브리지
 
-Electron preload는 `window.tftgg`에만 다음 최소 기능을 제공합니다. renderer는 임의 파일·명령 실행이나 Riot 키에 접근하지 못합니다.
+Electron preload가 `window.tftgg`에 제공하는 주요 기능입니다. 전체 목록은 [preload](../apps/desktop/electron/preload.cjs)를 따릅니다. renderer는 임의 파일·명령 실행이나 Riot 키에 접근하지 못합니다.
 
 ```text
 window.tftgg = {
  api({method:"GET"|"POST"|"PUT"|"DELETE",path:string,body?:object}):Promise<{ok:boolean,status:number,data:JSON}>,
- getSettings():Promise<{apiBaseUrl:string}>,
- setSettings({apiBaseUrl:string}):Promise<void>,
+ getSettings():Promise<{apiBaseUrl:string,clientDetectionEnabled:boolean}>,
+ setSettings({apiBaseUrl?:string,clientDetectionEnabled?:boolean}):Promise<void>,
  copyText(text:string):Promise<void>,
  openGuide({deck:DeckInput}):Promise<void>,
+ openStarterGuide(level:2|5|7|"match"):Promise<void>,
  getGuideDeck():Promise<DeckInput|null>,
+ getPracticeStatus(fresh?:boolean):Promise<ClientStatus>,
+ guideDisplay(opacity:100|90|80|null, alwaysOnTop?:boolean):Promise<{shortcutActive:boolean,opacity:number,alwaysOnTop:boolean}>,
  getAppInfo():Promise<{version:string,packaged:boolean}>
 }
 ```
@@ -107,6 +112,8 @@ window.tftgg = {
 `api` 경로는 위 공개/작업공간 API만 허용하고 내부 적재와 임의 URL은 거부합니다. 기본 연결 주소는 로컬 검증용이며 공개 운영 주소가 생기면 배포 설정으로 교체합니다. 원격 주소는 HTTPS만, 로컬 개발 주소만 HTTP를 허용합니다. `openGuide`는 사용자가 고른 정적 공략을 별도 앱 창으로 보여 주는 기능이며 인게임 오버레이나 게임 자동 인식을 뜻하지 않습니다. 실제 선택을 자동 조작하지 않습니다.
 
 브라우저 개발 화면의 API 어댑터는 fetch 응답을 같은 `{ok,status,data}` 형태로 처리합니다. Electron에서는 main이 작업공간 세션을 생성·보관해 인증을 주입하고 renderer에 bearer token을 반환하지 않습니다. guide 창은 `?guide=1`과 `getGuideDeck`으로 사용자 선택의 정적 덱만 읽습니다.
+
+`openStarterGuide("match")`는 첫 구매를 저장하기 전에도 한 판 공략을 직접 연다. `getPracticeStatus(true)`는 주 창이 화면을 열거나 다시 활성화될 때 이전 검사 캐시를 우회한다. 작은 창에서는 이 IPC를 호출할 수 없다. 자동 열기 설정과 편집 접근 확인은 별개다.
 
 ## 관측 상세·정렬·덱 이름검색 확장 (2026-12-10)
 

@@ -48,6 +48,22 @@ test('turning detection off invalidates an outstanding process result', async ()
   const pending = monitor.get(true); await monitor.get(false); resolve(['League of Legends']);
   assert.equal((await pending).state, 'disabled');
 });
+test('reopening practice ignores cached permission and any pre-focus probe still in flight', async () => {
+  let images = [], resume;
+  const monitor = new ClientStatusMonitor({ platform: 'win32', clock: () => 100,
+    probe: () => images ?? new Promise(resolve => { resume = resolve; }) });
+  assert.equal((await monitor.get(true)).state,'not_detected');
+  images = ['TFTClient'];
+  assert.equal((await monitor.get(true,{ fresh:true })).state,'tft_client_running');
+  images = null;
+  const old = monitor.get(true,{ fresh:true });
+  images = ['League of Legends'];
+  const refocused = monitor.get(true,{ fresh:true });
+  resume([]);
+  assert.equal((await old).state,'disabled');
+  assert.equal((await refocused).state,'game_running');
+  assert.equal((await monitor.get(true)).state,'game_running');
+});
 test('practice detection distinguishes exact Windows game images from launcher and client names', async () => {
   const otherImages = ['RiotClientServices.exe', 'LeagueClient.exe', 'LeagueClientUx.exe', 'TFTClient-test.exe', 'League of Legends backup.exe'];
   const cases = [
@@ -156,6 +172,8 @@ test('preload forwards draft scope and invokes practice detection on its own cha
   bridge.getClientStatus(); bridge.getPracticeStatus(); bridge.getGuideCatalog();
   assert.deepEqual(calls, [['tftgg:get-draft', scope], ['tftgg:clear-draft', scope], ['tftgg:save-draft', input],
     ['tftgg:get-client-status'], ['tftgg:get-practice-status'], ['tftgg:get-guide-catalog']]);
+  bridge.getPracticeStatus(true);
+  assert.deepEqual(calls.at(-1),['tftgg:get-practice-status',true]);
 });
 test('a damaged encrypted draft is preserved and cannot be overwritten until explicit discard', async t => {
   const location = await directory(t); const secure = encryption();

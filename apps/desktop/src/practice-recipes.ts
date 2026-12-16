@@ -80,7 +80,7 @@ export function practiceRecipes(catalog: RecipeCatalog, owned: readonly string[]
   });
 }
 
-export function craftPracticeItem(catalog: Catalog, itemIds: readonly string[], resultId: string): string[] | null {
+export function craftPracticeItem(catalog: RecipeCatalog, itemIds: readonly string[], resultId: string): string[] | null {
   const recipe = catalogRecipes(catalog).find(([itemId]) => itemId === resultId);
   if (!recipe) return null;
   const [first, second] = recipe[1];

@@ -51,15 +51,18 @@ test('실제 Electron 격리·서버 저장·공략 창·200% 확대·세션 재
     });
     expect(guideProtected).toBe(true);
     await guide.close();
-    const width = await app.evaluate(({ BrowserWindow }, id) => {
+    await app.evaluate(({ BrowserWindow }, id) => {
       const window = BrowserWindow.fromId(id);
+      if (window.isMinimized()) window.restore();
       window.webContents.setZoomFactor(1);
       window.setContentSize(1440, 900);
-      return window.getContentSize()[0];
     }, mainWindowId);
     // Windows can constrain a framed window to the current display work area.
-    // Compare the actual viewport before and after zoom at the same window size.
-    await expect.poll(async () => Math.abs(await page.evaluate(() => innerWidth) - width)).toBeLessThanOrEqual(1);
+    // The native content size can still be zero while the guide is closing.
+    await expect.poll(async () => {
+      const width = await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).getContentSize()[0], mainWindowId);
+      return width > 0 ? Math.abs(await page.evaluate(() => innerWidth) - width) : Infinity;
+    }).toBeLessThanOrEqual(1);
     const beforeZoom = await page.evaluate(() => innerWidth);
     const factor = await app.evaluate(({ BrowserWindow }, id) => {
       const contents = BrowserWindow.fromId(id).webContents;

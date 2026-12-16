@@ -14,8 +14,10 @@ contextBridge.exposeInMainWorld('tftgg', Object.freeze({
   getAppInfo: () => ipcRenderer.invoke('tftgg:get-app-info'),
   getClientStatus: () => ipcRenderer.invoke('tftgg:get-client-status'),
   getReview: () => ipcRenderer.invoke('tftgg:review'),
-  guideDisplay: (opacity) => ipcRenderer.invoke('tftgg:guide-display', opacity),
-  getPracticeStatus: () => ipcRenderer.invoke('tftgg:get-practice-status'),
+  guideDisplay: (opacity, alwaysOnTop) => ipcRenderer.invoke('tftgg:guide-display', { opacity, alwaysOnTop }),
+  getPracticeStatus: fresh => fresh === true
+    ? ipcRenderer.invoke('tftgg:get-practice-status', true)
+    : ipcRenderer.invoke('tftgg:get-practice-status'),
   getDraft: (input) => ipcRenderer.invoke('tftgg:get-draft', input),
   saveDraft: (input) => ipcRenderer.invoke('tftgg:save-draft', input),
   clearDraft: (input) => ipcRenderer.invoke('tftgg:clear-draft', input),

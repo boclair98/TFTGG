@@ -44,7 +44,9 @@ export function useDraftPersistence(deck: DeckInput, dirty: boolean, readonly: b
   function adoptOrigin() { scope.current = currentOrigin.current; setScopeVersion(value => value + 1); }
   function recovered() { setRecovery(null); adoptOrigin(); setStatus('초안을 새 미저장 덱으로 복구했어요.'); }
   async function discard() {
-    const base = currentOrigin.current; if (!base) throw new Error('초안의 서버 주소를 확인하지 못했습니다.');
+    // A confirmation belongs to the origin that opened it, even after a game lock.
+    const base = origin;
+    if (!base || base !== currentOrigin.current) throw new Error('서버 주소가 바뀌어 초안을 지우지 않았어요.');
     const id = generation.current; await clearLocalDraft(base);
     if (id !== generation.current || base !== currentOrigin.current) return;
     setRecovery(null); setError(''); setBlocked(false); setChecked(true); setStatus('이 기기의 초안을 지웠어요.');

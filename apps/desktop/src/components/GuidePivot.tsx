@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { champions, guideTitle, items, lineupChange, name, partIds, recipes, type Guide, type GuideFocus } from '../guide-index';
 import { observedPairs, pivotOptions, starterPairs, type Pair } from '../pivot';
-import { readAccess } from '../practice-access';
+import { watchAccess } from '../practice-access';
 import { Portrait } from './Portrait';
 import { Icon } from './Icon';
 import { PickSearch } from './PickSearch';
@@ -87,18 +87,7 @@ export function GuidePivot({current,roster,compare,draft,onConditions,returnResu
 
   useEffect(()=>{
     if (!open) return;
-    let alive=true, pending=false;
-    async function check(){
-      if (pending) return;
-      pending=true;
-      const state=await readAccess();
-      if (alive) setAccess(state==='ready'?'ready':'blocked');
-      pending=false;
-    }
-    void check();
-    const timer=setInterval(check,5000);
-    window.addEventListener('focus',check);
-    return ()=>{alive=false; clearInterval(timer); window.removeEventListener('focus',check)};
+    return watchAccess(state=>setAccess(state==='ready' || state==='checking' ? state : 'blocked'));
   },[open]);
 
   const ready=open && access==='ready';
@@ -225,7 +214,7 @@ export function GuidePivot({current,roster,compare,draft,onConditions,returnResu
             select([pair.champion]);setOwned([pair.item]);finishPicking();
           }}/> : <>
           <div className="pivot-label"><strong aria-live="polite">{options.length ? `추천 덱 ${options.length}개` : empty ? '기물이나 아이템을 골라 보세요.' : '조건에 맞는 덱이 없어요.'}</strong>
-            {!current && options.length>0 && <span>일치하는 조건이 많은 순</span>}</div>
+            {!current && options.length>0 && <span>{options.some(o=>o.learned>0)?'조건 일치 → AI 조합순':'일치하는 조건이 많은 순'}</span>}</div>
           {!options.length && !empty && <div className="pivot-members pivot-retry">
             {!!keep.length && !!(owned.length || part) && !!pivotOptions(current,keep,'','').length &&
               <button onClick={()=>{setOwned([]);reset();finishPicking()}}>기물만으로 찾기</button>}

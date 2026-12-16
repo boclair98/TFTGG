@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { Activity, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { copyText } from './api';
-import { Brand } from './components/Brand';
+import { Brand, RiotNotice } from './components/Brand';
 import { GuideLibrary } from './components/GuideLibrary';
+import { CoachingLab } from './components/CoachingLab';
+import { ReplayStudio } from './components/ReplayStudio';
+import type { Lesson } from './coach';
 import type { PivotDraft } from './components/GuidePivot';
 import { Icon } from './components/Icon';
 import { Modal } from './components/Modal';
@@ -67,6 +70,8 @@ function Trial() {
   const [visit, setVisit] = useState('');
   const [copied, setCopied] = useState(false);
   const [feedback, setFeedback] = useState(false);
+  const [lesson,openLesson]=useState<Lesson>();
+  const [journal,showJournal]=useState(false);
   function openResult(source:'추천'|'즐겨찾기'|'한 판') {
     if (firstOpen===undefined) setFirstOpen(`첫 공략까지 ${Math.ceil((performance.now()-started)/1000)}초 (${source})`);
     setVisit(returningReader());
@@ -74,12 +79,22 @@ function Trial() {
   return <div className="app-shell">
     <header className="app-header trial-header">
       <Brand/><span className="set-pill">세트 {starterSet}</span>
-      <span className="trial-label">한 판 가이드</span>
+      {lesson ? <nav className="trial-study">
+        <button className="button compact" onClick={()=>{showJournal(false);openLesson(undefined);window.scrollTo(0,0);}}>공략으로</button>
+        <button className="button compact" onClick={()=>{showJournal(!journal);window.scrollTo(0,0);}}>{journal?'상황 연습':'전적과 복기'}</button>
+      </nav> : <span className="trial-label">AI 덱 추천 · 라운드 공략</span>}
     </header>
-    <GuideLibrary startFocused recommend conditions={conditions} onConditions={setConditions}
-      onRecommendationOpen={openResult} onCodeCopied={()=>setCopied(true)}/>
+    <Activity mode={lesson?'hidden':'visible'}>
+      <GuideLibrary startFocused recommend conditions={conditions} onConditions={setConditions}
+        onPracticeLevel={lesson=>{openLesson(lesson);window.scrollTo(0,0);}}
+        onRecommendationOpen={openResult} onCodeCopied={()=>setCopied(true)}/>
+    </Activity>
+    {lesson && <div className="workspace">
+      <Activity mode={journal?'hidden':'visible'}><CoachingLab lesson={lesson}/></Activity>
+      {journal && <ReplayStudio/>}
+    </div>}
     <footer className="trial-footer">
-      <span>TFTGG는 Riot Games가 보증하는 제품이 아닙니다.</span>
+      <details><summary>경기 전후용 체험판 · Riot Games 비보증 안내</summary><RiotNotice/></details>
       <button className="button" onClick={()=>setFeedback(true)}><Icon name="note" size={16}/>사용 후기</button>
     </footer>
     {feedback && <Feedback onClose={()=>setFeedback(false)} summary={firstOpen===undefined ? unopenedSummary(conditions) :

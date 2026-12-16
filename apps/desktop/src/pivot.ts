@@ -1,5 +1,6 @@
 import { guides, recipes } from './guide-index';
 import { rosterMatches, compareCandidates } from './roster';
+import { completionFit, partnerScores } from './roster-recommendations';
 
 const pivotGuides = guides.filter(guide => guide.steps.length >= 6);
 export const pivotChampions = new Set(pivotGuides.flatMap(guide => guide.deck.unitIds));
@@ -79,6 +80,7 @@ export function pivotOptions(current:string, keep:string[], part:string, result:
   const counts = new Map<string,number>();
   for (const id of keep) counts.set(id,(counts.get(id) ?? 0)+1);
   if (!keep.length && !part && !owned.length) return [];
+  const scores=partnerScores(keep);
   return pivotGuides.flatMap(guide=>{
     if (guide.deck.id===current) return [];
     const match=rosterMatches(guide.deck,counts);
@@ -90,8 +92,9 @@ export function pivotOptions(current:string, keep:string[], part:string, result:
     match.matchingItemIds=equipment.map(e=>e.item);
     const out=[...keep];
     for (const id of match.matchedIds) out.splice(out.indexOf(id),1);
-    return [{...match,guide,focus,out,equipment,badges,retainedWearers}];
+    return [{...match,guide,focus,out,equipment,badges,retainedWearers,learned:completionFit(scores,match.missingIds)}];
   }).sort((a,b)=>b.matchedIds.length-a.matchedIds.length || b.equipment.length-a.equipment.length ||
-    b.retainedWearers-a.retainedWearers || b.guide.deck.sampleBoards-a.guide.deck.sampleBoards ||
+    b.retainedWearers-a.retainedWearers || Number(!b.missingIds.length)-Number(!a.missingIds.length) ||
+    b.learned-a.learned || b.guide.deck.sampleBoards-a.guide.deck.sampleBoards ||
     compareCandidates(a,b)).slice(0,3);
 }

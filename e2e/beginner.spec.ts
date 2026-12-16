@@ -87,6 +87,9 @@ test('첫 덱과 공략 창에서 서버 없이 단계, 배치와 장착 대상�
     await page.getByRole('button', { name: '전체 덱', exact: true }).click();
     await page.locator('.guide-result').first().click();
     const selectedDeck = await page.locator('.library-detail h1').innerText();
+    // Exercise passive opening with the prepared main window in the background.
+    // Its selection must stay fixed while waiting for the next native check.
+    await (await app.browserWindow(page)).evaluate(win=>win.hide());
     const count = await page.locator('.hex-cell.occupied').count();
     expect(count).toBeGreaterThan(0);
     // Only substitute the process observation. Exercise the actual watcher and window.
